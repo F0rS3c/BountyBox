@@ -1,0 +1,13 @@
+{
+  "id": "sqli-boolean-param",
+  "name": "SQL Injection Boolean Probe (Discovered Parameters)",
+  "severity": "high",
+  "method": "GET",
+  "inject": "boolean-diff",
+  "pairs": [
+    { "context": "numeric", "trueSuffix": " AND 1=1", "falseSuffix": " AND 1=2" },
+    { "context": "string", "trueSuffix": "' AND '1'='1", "falseSuffix": "' AND '1'='2" }
+  ],
+  "matchers": [],
+  "description": "Injected numeric and string true/false boolean SQL pairs into discovered parameters/forms and detected a consistent response difference vs baseline."
+}

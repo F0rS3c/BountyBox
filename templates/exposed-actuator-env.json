@@ -1,0 +1,10 @@
+{
+  "id": "exposed-actuator-env",
+  "name": "Exposed Spring Boot Actuator /actuator/env",
+  "severity": "high",
+  "method": "GET",
+  "path": "/actuator/env",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "\"(activeProfiles|propertySources)\"", "part": "body" }],
+  "description": "Spring Boot Actuator env endpoint is publicly accessible."
+}

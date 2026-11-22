@@ -1,0 +1,10 @@
+{
+  "id": "exposed-swagger",
+  "name": "Exposed Swagger / OpenAPI Spec",
+  "severity": "low",
+  "method": "GET",
+  "path": "/swagger.json",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "\"(swagger|openapi)\"\\s*:", "part": "body" }],
+  "description": "Swagger/OpenAPI specification is publicly accessible."
+}

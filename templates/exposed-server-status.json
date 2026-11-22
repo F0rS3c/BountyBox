@@ -1,0 +1,10 @@
+{
+  "id": "exposed-server-status",
+  "name": "Exposed Apache Server Status",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/server-status",
+  "status": [200],
+  "matchers": [{ "type": "body-includes", "value": "Apache Server Status", "part": "body" }],
+  "description": "Apache mod_status page is publicly accessible."
+}

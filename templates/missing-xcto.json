@@ -1,0 +1,9 @@
+{
+  "id": "missing-xcto",
+  "name": "Missing X-Content-Type-Options",
+  "severity": "low",
+  "method": "GET",
+  "path": "/",
+  "matchers": [{ "type": "header-missing", "header": "x-content-type-options", "part": "header" }],
+  "description": "The X-Content-Type-Options: nosniff header is missing."
+}

@@ -1,0 +1,9 @@
+{
+  "id": "missing-xfo",
+  "name": "Missing X-Frame-Options",
+  "severity": "low",
+  "method": "GET",
+  "path": "/",
+  "matchers": [{ "type": "header-missing", "header": "x-frame-options", "part": "header" }],
+  "description": "The X-Frame-Options header is missing, which may allow clickjacking."
+}

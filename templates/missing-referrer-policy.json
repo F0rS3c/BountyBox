@@ -1,0 +1,9 @@
+{
+  "id": "missing-referrer-policy",
+  "name": "Missing Referrer-Policy",
+  "severity": "info",
+  "method": "GET",
+  "path": "/",
+  "matchers": [{ "type": "header-missing", "header": "referrer-policy", "part": "header" }],
+  "description": "The Referrer-Policy header is not set."
+}

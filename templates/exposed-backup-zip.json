@@ -1,0 +1,10 @@
+{
+  "id": "exposed-backup-zip",
+  "name": "Exposed backup.zip Archive",
+  "severity": "high",
+  "method": "GET",
+  "path": "/backup.zip",
+  "status": [200],
+  "matchers": [{ "type": "header-regex", "header": "content-type", "pattern": "application/(zip|octet-stream)", "part": "header" }],
+  "description": "A backup.zip archive appears to be publicly downloadable."
+}

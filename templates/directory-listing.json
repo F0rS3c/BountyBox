@@ -1,0 +1,10 @@
+{
+  "id": "directory-listing",
+  "name": "Directory Listing Enabled",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "<title>Index of /", "flags": "i", "part": "body" }],
+  "description": "Web server directory indexing is enabled."
+}

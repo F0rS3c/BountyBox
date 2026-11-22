@@ -1,0 +1,13 @@
+{
+  "id": "takeover-s3-nosuchbucket",
+  "name": "Potential AWS S3 Bucket Takeover (NoSuchBucket)",
+  "severity": "high",
+  "method": "GET",
+  "path": "/",
+  "status": [404],
+  "matchers": [
+    { "type": "body-includes", "value": "NoSuchBucket", "part": "body" },
+    { "type": "body-includes", "value": "The specified bucket does not exist", "part": "body" }
+  ],
+  "description": "Target returns an AWS S3 NoSuchBucket error, indicating potential subdomain takeover."
+}

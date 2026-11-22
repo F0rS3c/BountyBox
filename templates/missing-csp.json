@@ -1,0 +1,9 @@
+{
+  "id": "missing-csp",
+  "name": "Missing Content-Security-Policy",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/",
+  "matchers": [{ "type": "header-missing", "header": "content-security-policy", "part": "header" }],
+  "description": "The Content-Security-Policy (CSP) header is missing."
+}

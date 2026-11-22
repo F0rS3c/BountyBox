@@ -1,0 +1,10 @@
+{
+  "id": "exposed-ds-store",
+  "name": "Exposed .DS_Store File",
+  "severity": "low",
+  "method": "GET",
+  "path": "/.DS_Store",
+  "status": [200],
+  "matchers": [{ "type": "body-includes", "value": "Bud1", "part": "body" }],
+  "description": "macOS .DS_Store metadata file is exposed, potentially leaking directory names."
+}

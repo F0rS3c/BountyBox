@@ -1,0 +1,17 @@
+{
+  "id": "xss-reflected-param",
+  "name": "Reflected Input Probe (Discovered Parameters)",
+  "severity": "medium",
+  "method": "GET",
+  "inject": "params",
+  "payload": "bbxCanary9182",
+  "status": [200],
+  "matchers": [
+    {
+      "type": "body-includes",
+      "value": "bbxCanary9182",
+      "part": "body"
+    }
+  ],
+  "description": "Injected a harmless canary token into discovered target parameters/forms and detected unencoded reflection."
+}

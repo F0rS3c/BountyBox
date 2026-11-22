@@ -1,0 +1,10 @@
+{
+  "id": "exposed-graphql-introspection",
+  "name": "GraphQL Endpoint Exposed",
+  "severity": "info",
+  "method": "GET",
+  "path": "/graphql?query=%7B__schema%7Btypes%7Bname%7D%7D%7D",
+  "status": [200],
+  "matchers": [{ "type": "body-includes", "value": "__schema", "part": "body" }],
+  "description": "GraphQL introspection appears to be enabled."
+}

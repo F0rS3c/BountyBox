@@ -1,0 +1,10 @@
+{
+  "id": "exposed-phpinfo",
+  "name": "Exposed phpinfo() Page",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/phpinfo.php",
+  "status": [200],
+  "matchers": [{ "type": "body-includes", "value": "phpinfo()", "part": "body" }],
+  "description": "PHP configuration and environment details are exposed via phpinfo()."
+}

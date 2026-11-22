@@ -1,0 +1,10 @@
+{
+  "id": "exposed-env",
+  "name": "Exposed .env file",
+  "severity": "critical",
+  "method": "GET",
+  "path": "/.env",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "^[A-Z_]+=.+", "part": "body" }],
+  "description": "The application exposes its environment file, which may contain secrets."
+}

@@ -1,0 +1,9 @@
+{
+  "id": "missing-hsts",
+  "name": "Missing Strict-Transport-Security",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/",
+  "matchers": [{ "type": "header-missing", "header": "strict-transport-security", "part": "header" }],
+  "description": "The Strict-Transport-Security (HSTS) header is missing."
+}

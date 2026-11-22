@@ -1,0 +1,10 @@
+{
+  "id": "exposed-wp-config-bak",
+  "name": "Exposed WordPress Config Backup",
+  "severity": "critical",
+  "method": "GET",
+  "path": "/wp-config.php.bak",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "(DB_NAME|DB_USER|DB_PASSWORD)", "part": "body" }],
+  "description": "WordPress configuration backup file is publicly readable."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "exposed-git-config",
+  "name": "Exposed .git/config",
+  "severity": "critical",
+  "method": "GET",
+  "path": "/.git/config",
+  "status": [200],
+  "matchers": [
+    { "type": "body-includes", "value": "[core]", "part": "body" },
+    { "type": "body-includes", "value": "repositoryformatversion", "part": "body" }
+  ],
+  "description": "Git repository configuration is publicly accessible."
+}

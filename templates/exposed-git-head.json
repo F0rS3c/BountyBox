@@ -1,0 +1,10 @@
+{
+  "id": "exposed-git-head",
+  "name": "Exposed .git/HEAD",
+  "severity": "high",
+  "method": "GET",
+  "path": "/.git/HEAD",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "^ref:\\s+refs/heads/", "part": "body" }],
+  "description": "Git HEAD file is publicly accessible."
+}

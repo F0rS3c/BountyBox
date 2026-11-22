@@ -1,0 +1,10 @@
+{
+  "id": "exposed-sql-dump",
+  "name": "Exposed SQL Dump",
+  "severity": "critical",
+  "method": "GET",
+  "path": "/backup.sql",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "(CREATE TABLE|INSERT INTO|mysqldump)", "flags": "i", "part": "body" }],
+  "description": "An SQL database dump file is publicly accessible."
+}

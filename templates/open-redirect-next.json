@@ -1,0 +1,13 @@
+{
+  "id": "open-redirect-next",
+  "name": "Open Redirect via ?next=",
+  "severity": "medium",
+  "method": "GET",
+  "path": "/?next=https://evil.example.com",
+  "followRedirects": false,
+  "status": [301, 302, 303, 307, 308],
+  "matchers": [
+    { "type": "header-regex", "header": "location", "pattern": "^https?://evil\\.example\\.com", "part": "header" }
+  ],
+  "description": "The ?next= parameter triggers an external redirect."
+}

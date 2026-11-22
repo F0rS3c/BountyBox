@@ -1,0 +1,17 @@
+{
+  "id": "sqli-error-param",
+  "name": "SQL Injection Error Probe (Discovered Parameters)",
+  "severity": "high",
+  "method": "GET",
+  "inject": "params",
+  "payloads": ["'", "\"", "1'", "' OR '1'='1"],
+  "matchers": [
+    {
+      "type": "body-regex",
+      "pattern": "(you have an error in your sql syntax|mysql_fetch|warning:\\s*mysql|unclosed quotation mark after the character string|unclosed quotation mark|incorrect syntax near|microsoft ole db provider for sql server|microsoft ole db provider|odbc sql server driver|microsoft sql server|sql server|system\\.data\\.sqlclient|sqlexception|warning:\\s*mssql_|supplied argument is not a valid ms sql|adodb\\.field|adodb\\.command|80040e14|80040e07|pg_query\\(\\)|postgresql.*error|ora-\\d{5}|sqlite3::|sqlite error|sql syntax|odbc.*driver|jdbc.*exception|syntax error.*sql)",
+      "flags": "i",
+      "part": "body"
+    }
+  ],
+  "description": "Secondary SQLi signal: injects error-inducing payloads into discovered parameters/forms and checks for database error text (boolean probes are primary when errors are suppressed)."
+}

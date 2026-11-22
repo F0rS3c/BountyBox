@@ -1,0 +1,17 @@
+{
+  "id": "xss-context-param",
+  "name": "Reflected XSS Attribute/Script Context Probe (Discovered Parameters)",
+  "severity": "medium",
+  "method": "GET",
+  "inject": "params",
+  "payload": "bbxCtx9182",
+  "matchers": [
+    {
+      "type": "body-regex",
+      "pattern": "(?:<script[^>]*>[^<]*bbxCtx9182|=[\\\"'][^\\\"']*bbxCtx9182)",
+      "flags": "i",
+      "part": "body"
+    }
+  ],
+  "description": "Injected a harmless canary token into discovered parameters/forms and detected unencoded reflection inside an HTML attribute or script block."
+}

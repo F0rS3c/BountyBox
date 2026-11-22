@@ -1,0 +1,10 @@
+{
+  "id": "default-admin-login",
+  "name": "Publicly Accessible /admin/login Panel",
+  "severity": "info",
+  "method": "GET",
+  "path": "/admin/login",
+  "status": [200],
+  "matchers": [{ "type": "body-regex", "pattern": "type=[\"']password[\"']", "flags": "i", "part": "body" }],
+  "description": "An administrative login panel is exposed at /admin/login."
+}
