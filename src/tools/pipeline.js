@@ -20,6 +20,11 @@ async function runFullRecon({ target }) {
   try {
     const subRes = await recon.runSubdomainFinder({ target: domain });
     subdomains = (subRes.meta?.subdomains || []).slice(0, 10);
+    if (subdomains.length === 0) {
+      subdomains = [domain];
+      subRes.summary = `${subRes.summary} — no subdomains found, continuing with the target itself.`;
+      if (subRes.status === 'error') subRes.status = 'partial';
+    }
     stages.push({ stage: '1. Subdomain Finder', result: subRes });
   } catch (err) {
     subdomains = [domain];

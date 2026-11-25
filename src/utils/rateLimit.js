@@ -29,6 +29,7 @@ function rateLimitMiddleware({ heavy = false } = {}) {
     const ip = getClientIp(req);
     const now = Date.now();
 
+    // General limit: 20/min
     let timestamps = generalBuckets.get(ip);
     if (!timestamps) {
       timestamps = [];
