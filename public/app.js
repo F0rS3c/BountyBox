@@ -193,14 +193,14 @@
 
     const discoveryHtml =
       tool.id === 'vuln-scanner' && result.meta?.discovery
-        ? `<div class="finding-detail" style="margin-bottom:8px;">Discovery: crawled ${result.meta.discovery.crawledPages?.length || 0} page(s), found ${result.meta.discovery.discoveredParams?.length || 0} parameter(s)${result.meta.discovery.discoveredParams?.length ? ' (' + escapeHtml(result.meta.discovery.discoveredParams.join(', ')) + ')' : ''}.</div>`
+        ? `<div class="finding-detail discovery-line">Discovery: crawled ${result.meta.discovery.crawledPages?.length || 0} page(s), found ${result.meta.discovery.discoveredParams?.length || 0} parameter(s)${result.meta.discovery.discoveredParams?.length ? ' (' + escapeHtml(result.meta.discovery.discoveredParams.join(', ')) + ')' : ''}.</div>`
         : '';
 
     const outcomesHtml =
       tool.id === 'vuln-scanner' && Array.isArray(result.meta?.outcomes) && result.meta.outcomes.length > 0
-        ? `<details class="result-meta" style="display:block;margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
-             <summary style="cursor:pointer;color:var(--text);font-weight:600;">Per-template outcomes (${result.meta.outcomes.length} templates)</summary>
-             <ul class="findings-list" style="margin-top:8px;">
+        ? `<details class="result-meta outcomes-details">
+             <summary class="outcomes-summary">Per-template outcomes (${result.meta.outcomes.length} templates)</summary>
+             <ul class="findings-list">
                ${result.meta.outcomes
                  .map(
                    (o) => `<li class="finding-item">
@@ -250,7 +250,7 @@
   function renderEncoderWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     body.innerHTML = `
-      <textarea class="textarea enc-input" placeholder="Paste text, Base64, URL, hex, JWT, or hash..."></textarea>
+      <textarea class="textarea enc-input ltr-field" dir="ltr" placeholder="Paste text, Base64, URL, hex, JWT, or hash"></textarea>
       <div class="input-row">
         <select class="input enc-mode">
           <option value="b64e">Base64 Encode</option>
@@ -266,7 +266,7 @@
         </select>
         <button type="button" class="btn-primary enc-run">Transform</button>
       </div>
-      <div class="result-box enc-out" hidden></div>
+      <div class="result-box enc-out ltr-field" dir="ltr" hidden></div>
     `;
     const out = body.querySelector('.enc-out');
     const encInput = body.querySelector('.enc-input');
@@ -275,7 +275,7 @@
     encMode.value = widgetState.encoder.mode;
     if (widgetState.encoder.output) {
       out.hidden = false;
-      out.innerHTML = `<pre style="margin:0;white-space:pre-wrap;word-break:break-all;">${escapeHtml(widgetState.encoder.output)}</pre>`;
+      out.innerHTML = `<pre class="result-pre">${escapeHtml(widgetState.encoder.output)}</pre>`;
     }
     encInput.addEventListener('input', () => (widgetState.encoder.text = encInput.value));
     encMode.addEventListener('change', () => (widgetState.encoder.mode = encMode.value));
@@ -322,14 +322,14 @@
       }
       widgetState.encoder.output = res;
       out.hidden = false;
-      out.innerHTML = `<pre style="margin:0;white-space:pre-wrap;word-break:break-all;">${escapeHtml(res)}</pre>`;
+      out.innerHTML = `<pre class="result-pre">${escapeHtml(res)}</pre>`;
     });
   }
 
   function renderPayloadsWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     body.innerHTML = `
-      <input type="search" class="input payload-filter" placeholder="Filter payloads (XSS, SQLi, SSRF, SSTI, XXE, IDOR)..." />
+      <input type="search" class="input payload-filter" placeholder="Filter payloads (XSS, SQLi, SSRF, SSTI, XXE, IDOR)" />
       <div class="finding-detail">Source: <a class="finding-link" href="https://portswigger.net/web-security/cross-site-scripting/cheat-sheet" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy Cheat Sheets</a></div>
       <ul class="findings-list payload-list"></ul>
     `;
@@ -340,12 +340,12 @@
       listEl.innerHTML = filtered
         .map(
           (p, i) => `
-        <li class="finding-item" style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-          <div style="min-width:0;">
+        <li class="finding-item payload-row">
+          <div class="row-main">
             <div class="finding-title">[${escapeHtml(p.cat)}] ${escapeHtml(p.title)}</div>
             <div class="finding-detail"><code>${escapeHtml(p.payload)}</code></div>
           </div>
-          <button type="button" class="btn-outline copy-pl-btn" data-pl-idx="${i}">Copy</button>
+          <button type="button" class="btn-outline copy-pl-btn nowrap-btn" data-pl-idx="${i}">Copy</button>
         </li>`
         )
         .join('');
@@ -381,11 +381,11 @@
     ];
 
     body.innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;">
+      <div class="cvss-grid">
         ${metrics
           .map(
             (m) => `
-          <label style="font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+          <label class="cvss-field">
             <span>${m.label} (${m.id})</span>
             <select class="input cvss-select" data-metric="${m.id}">
               ${m.opts.map(([code, label]) => `<option value="${code}">${code} — ${label}</option>`).join('')}
@@ -394,7 +394,7 @@
           )
           .join('')}
       </div>
-      <div class="result-box cvss-out"></div>
+      <div class="result-box cvss-out ltr-field" dir="ltr"></div>
     `;
 
     const calc = () => {
@@ -474,49 +474,49 @@
                 <p class="card-desc">${escapeHtml(tool.desc)}</p>
               </div>
             </div>
-            <div class="custom-widget-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <div class="custom-widget-body"></div>
           </article>`;
         }
 
         const initialVal = existingValues[tool.id] !== undefined ? existingValues[tool.id] : (tool.defaultValue || '');
         const inputEl = tool.multiline
-          ? `<textarea class="textarea tool-target-input">${escapeHtml(initialVal)}</textarea>`
-          : `<input type="text" class="input tool-target-input" value="${escapeHtml(initialVal)}" />`;
+          ? `<textarea class="textarea tool-target-input ltr-field" dir="ltr">${escapeHtml(initialVal)}</textarea>`
+          : `<input type="text" class="input tool-target-input ltr-field" dir="ltr" value="${escapeHtml(initialVal)}" />`;
 
         const waybackExtras = tool.waybackExtras
           ? `<div class="input-row">
-               <input type="text" class="input wayback-ext" placeholder="Extension (js, php, json)" />
-               <input type="text" class="input wayback-kw" placeholder="Keyword (admin, api, login)" />
+               <input type="text" class="input wayback-ext ltr-field" dir="ltr" placeholder="Extension (js, php, json)" />
+               <input type="text" class="input wayback-kw ltr-field" dir="ltr" placeholder="Keyword (admin, api, login)" />
              </div>`
           : '';
 
         const fuzzExtras = tool.fuzzExtras
           ? `<div class="input-row">
-               <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;">
-                 <span>Delay between requests (ms):</span>
-                 <input type="number" class="input fuzz-delay" value="150" min="0" max="2000" style="max-width:110px;" />
+               <label class="fuzz-delay-label">
+                 <span>${escapeHtml(t('delayLabel'))}:</span>
+                 <input type="number" class="input fuzz-delay fuzz-delay-input ltr-field" dir="ltr" value="150" min="0" max="2000" />
                </label>
              </div>`
           : '';
 
         const crawlOption = tool.crawlOption
-          ? `<label class="checkbox-label" style="font-size:12px;">
+          ? `<label class="checkbox-label crawl-option-label">
                <input type="checkbox" class="crawl-live-checkbox" />
-               <span>Crawl live URL instead of parsing pasted text (ACTIVE)</span>
+               <span>${escapeHtml(t('crawlLiveLabel'))}</span>
              </label>`
           : '';
 
         const inspectorExtras = tool.httpInspector
           ? `<div class="input-row">
-               <select class="input inspector-method" style="max-width:130px;">
+               <select class="input inspector-method ltr-field" dir="ltr">
                  <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
                </select>
-               <input type="text" class="input inspector-headers" placeholder='Headers JSON e.g. {"Accept":"application/json"}' />
+               <input type="text" class="input inspector-headers ltr-field" dir="ltr" placeholder='Headers JSON e.g. {"Accept":"application/json"}' />
              </div>
-             <textarea class="textarea inspector-body" placeholder="Request body (optional)"></textarea>`
+             <textarea class="textarea inspector-body ltr-field" dir="ltr" placeholder="Request body (optional)"></textarea>`
           : '';
 
-        const noteHtml = tool.note ? `<div class="finding-detail" style="color:var(--warn);">${escapeHtml(tool.note)}</div>` : '';
+        const noteHtml = tool.note ? `<div class="warn-note">${escapeHtml(tool.note)}</div>` : '';
 
         const showGate = tool.active || tool.crawlOption;
         const activeGate = showGate
@@ -699,7 +699,7 @@
       const modeBadge = tool.active
         ? `<span class="badge badge-active">${escapeHtml(t('active'))}</span>`
         : `<span class="badge badge-passive">${escapeHtml(t('passive'))}</span>`;
-      const statusBadge = `<button type="button" class="btn-outline jump-tool-btn" data-jump="${tool.id === 'run-history' ? 'sec-06' : 'card-' + tool.id}">Ready</button>`;
+      const statusBadge = `<button type="button" class="btn-outline jump-tool-btn" data-jump="${tool.id === 'run-history' ? 'sec-06' : 'card-' + tool.id}">${escapeHtml(t('readyBtn'))}</button>`;
       return `
         <tr>
           <td>${tool.num}</td>
@@ -827,21 +827,21 @@
     try { saved = JSON.parse(localStorage.getItem(TBHM_KEY) || '{}'); } catch { saved = {}; }
 
     body.innerHTML = TBHM_PHASES.map((p, pIdx) => `
-      <div class="result-box" style="padding:10px;">
-        <div class="card-header" style="margin-bottom:8px;">
+      <div class="result-box tbhm-phase-box">
+        <div class="card-header tbhm-phase-head">
           <strong>${escapeHtml(p.phase)}</strong>
-          <a class="finding-link" href="${escapeHtml(p.repoUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">TBHM Repo ↗</a>
+          <a class="finding-link tbhm-repo-link" href="${escapeHtml(p.repoUrl)}" target="_blank" rel="noopener noreferrer">TBHM Repo ↗</a>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
+        <div class="tbhm-items">
           ${p.items.map((item, iIdx) => {
             const key = `${pIdx}-${iIdx}`;
-            return `<label class="checkbox-label" style="font-size:12px;">
+            return `<label class="checkbox-label">
               <input type="checkbox" class="tbhm-tick" data-tbhm-key="${key}" ${saved[key] ? 'checked' : ''} />
               <span>${escapeHtml(item)}</span>
             </label>`;
           }).join('')}
         </div>
-        <div class="result-actions" style="margin-bottom:0;">
+        <div class="result-actions tbhm-actions">
           ${p.tools.map((tl) => `<button type="button" class="btn-outline jump-tbhm-btn" data-jump="${tl.id}">${escapeHtml(tl.label)}</button>`).join('')}
         </div>
       </div>
@@ -863,14 +863,14 @@
 
   function renderOwaspWidget(card) {
     const body = card.querySelector('.custom-widget-body');
-    body.innerHTML = `<ul class="findings-list" style="max-height:420px;">
+    body.innerHTML = `<ul class="findings-list tall">
       ${OWASP_TOP_10.map((o) => `
-        <li class="finding-item" style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-          <div>
+        <li class="finding-item owasp-row">
+          <div class="row-main">
             <div class="finding-title">${escapeHtml(o.code)} — ${escapeHtml(o.name)}</div>
             <div class="finding-detail">${escapeHtml(o.desc)}</div>
           </div>
-          <button type="button" class="btn-outline jump-owasp-btn" data-jump="${o.toolId}" style="white-space:nowrap;">${escapeHtml(o.toolLabel)}</button>
+          <button type="button" class="btn-outline jump-owasp-btn nowrap-btn" data-jump="${o.toolId}">${escapeHtml(o.toolLabel)}</button>
         </li>
       `).join('')}
     </ul>`;
@@ -884,7 +884,7 @@
 
   function renderLearningWidget(card) {
     const body = card.querySelector('.custom-widget-body');
-    body.innerHTML = `<ul class="findings-list" style="max-height:420px;">
+    body.innerHTML = `<ul class="findings-list tall">
       ${LEARNING_LINKS.map((l) => `
         <li class="finding-item">
           <div class="finding-title"><a class="finding-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)} ↗</a></div>
@@ -925,7 +925,7 @@
       runBtn.disabled = true;
       runBtn.textContent = t('runningBtn');
       resultBox.hidden = false;
-      resultBox.innerHTML = `<div class="finding-detail">Running Full Recon pipeline (Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner)...</div>`;
+      resultBox.innerHTML = `<div class="finding-detail">${escapeHtml(t('runningPipelineMsg'))}</div>`;
 
       try {
         const res = await fetch('/api/tools/full-recon', {
@@ -937,14 +937,14 @@
         const stages = data.meta?.stages || [];
 
         const stageHtml = stages.map((s) => `
-          <div class="finding-item" style="margin-bottom:8px;">
+          <div class="finding-item stage-item">
             <div class="finding-title">${escapeHtml(s.stage)} — ${escapeHtml(s.result.summary)}</div>
             <div class="finding-detail">${(s.result.findings || []).slice(0, 15).map((f) => escapeHtml(f.title)).join(' · ') || 'No findings'}</div>
           </div>
         `).join('');
 
         const stopBanner = data.meta?.stoppedAtStage
-          ? `<div class="disclaimer-banner" style="margin-bottom:10px;"><strong>Stopped at ${escapeHtml(data.meta.stoppedAtStage)}:</strong> ${escapeHtml(data.meta.stopReason)}</div>`
+          ? `<div class="disclaimer-banner pipeline-stop-banner"><strong>Stopped at ${escapeHtml(data.meta.stoppedAtStage)}:</strong> ${escapeHtml(data.meta.stopReason)}</div>`
           : '';
 
         resultBox.innerHTML = `
@@ -955,7 +955,7 @@
           <div class="result-summary ${data.status === 'error' ? 'error' : 'ok'}">${escapeHtml(data.summary)}</div>
           ${stopBanner}
           <div class="result-actions">
-            <button type="button" class="btn-primary" id="downloadPipelineReportBtn">Download Combined Report (.md)</button>
+            <button type="button" class="btn-primary" id="downloadPipelineReportBtn">${escapeHtml(t('downloadCombinedBtn'))}</button>
           </div>
           ${stageHtml}
         `;
@@ -1101,7 +1101,6 @@
 
     const modal = document.getElementById('toolsIndexModal');
     document.getElementById('openIndexBtn').addEventListener('click', () => (modal.hidden = false));
-    document.getElementById('dockIndexBtn').addEventListener('click', () => (modal.hidden = false));
     document.getElementById('closeIndexBtn').addEventListener('click', () => (modal.hidden = true));
     modal.addEventListener('click', (e) => {
       if (e.target === modal) modal.hidden = true;

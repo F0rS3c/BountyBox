@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BountyBox — The Bug Hunter's Toolbox</title>
+  <title>BountyBox — Bug hunter's field console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <span class="brand-mark">BB</span>
+        <span class="brand-mark"><span class="live-dot" aria-hidden="true"></span>BB</span>
         <div>
-          <div class="brand-title">BOUNTYBOX</div>
-          <div class="brand-sub" data-i18n="brandSub">THE BUG HUNTER'S TOOLBOX // NODE.JS</div>
+          <div class="brand-title">BountyBox</div>
+          <div class="brand-sub" data-i18n="brandSub">Bug hunter's field console</div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="btn-outline" id="openIndexBtn" data-i18n="toolsIndexBtn">TOOLS INDEX (30)</button>
+        <button type="button" class="btn-outline" id="openIndexBtn" data-i18n="toolsIndexBtn">Tools Index (30)</button>
         <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="fr">FR</button>
@@ -32,13 +32,12 @@
 
   <main class="container main-content">
     <section class="hero">
-      <div class="hero-kicker" data-i18n="heroKicker">ALL 30 TOOLS ACTIVE // SERVER-SIDE NODE.JS // ZERO EXTERNAL BINARIES</div>
-      <h1 class="hero-title" data-i18n="heroTitle">ONE CONSOLE. EVERY RECON TOOL.</h1>
+      <h1 class="hero-title" data-i18n="heroTitle">One console for recon, checks, and evidence</h1>
       <p class="hero-desc" data-i18n="heroDesc">
-        Self-hosted bug bounty toolbox inspired by TBHM &amp; NahamSec. Every tool runs on your Node.js server with SSRF protection, rate limiting, and zero faked results.
+        Self-hosted Node.js toolbox inspired by TBHM &amp; NahamSec with SSRF protection, rate limits, and zero faked results.
       </p>
       <div class="disclaimer-banner" role="alert">
-        <span class="disclaimer-tag" data-i18n="safetyTag">SCOPE &amp; PERMISSION</span>
+        <span class="disclaimer-tag" data-i18n="safetyTag">Scope &amp; permission</span>
         <span data-i18n="disclaimer">Only test targets you own or have permission to test. Respect the bug bounty program scope.</span>
       </div>
     </section>
@@ -48,38 +47,41 @@
         <input
           type="search"
           id="toolSearchInput"
-          class="input mono"
+          class="input"
           data-i18n-placeholder="searchPlaceholder"
-          placeholder="Search 30 tools by name or keyword (e.g. crt.sh, dns, xss, wayback)..."
+          placeholder="Search 30 tools by name or keyword"
         />
       </div>
-      <div class="phase-pills" id="phaseFilterPills">
-        <button type="button" class="pill active" data-phase="all" data-i18n="filterAll">All</button>
-        <button type="button" class="pill" data-phase="01" data-i18n="filter01">01 Recon</button>
-        <button type="button" class="pill" data-phase="02" data-i18n="filter02">02 Content</button>
-        <button type="button" class="pill" data-phase="03" data-i18n="filter03">03 Vuln</button>
-        <button type="button" class="pill" data-phase="04" data-i18n="filter04">04 Helpers</button>
-        <button type="button" class="pill" data-phase="05" data-i18n="filter05">05 Methodology</button>
-        <button type="button" class="pill" data-phase="06" data-i18n="filter06">06 Workspace</button>
+      <div class="filter-row">
+        <span class="filter-label" data-i18n="filterLabel">Filter by phase</span>
+        <div class="phase-pills" id="phaseFilterPills">
+          <button type="button" class="pill active" data-phase="all" data-i18n="filterAll">All</button>
+          <button type="button" class="pill" data-phase="01" data-i18n="filter01">01 Recon</button>
+          <button type="button" class="pill" data-phase="02" data-i18n="filter02">02 Content</button>
+          <button type="button" class="pill" data-phase="03" data-i18n="filter03">03 Vuln</button>
+          <button type="button" class="pill" data-phase="04" data-i18n="filter04">04 Helpers</button>
+          <button type="button" class="pill" data-phase="05" data-i18n="filter05">05 Methodology</button>
+          <button type="button" class="pill" data-phase="06" data-i18n="filter06">06 Workspace</button>
+        </div>
       </div>
     </section>
 
     <!-- FULL RECON PIPELINE -->
     <section class="phase-section" id="sec-pipeline">
-      <article class="card" id="card-full-recon">
+      <article class="card card-payoff" id="card-full-recon">
         <div class="card-header">
           <div>
             <div class="card-title-row">
-              <span class="card-num">PIPELINE</span>
-              <h2 class="card-title" data-i18n="fullReconTitle">FULL RECON PIPELINE</h2>
-              <span class="badge badge-active" data-i18n="active">ACTIVE</span>
+              <span class="card-num">Pipeline</span>
+              <h2 class="card-title" data-i18n="fullReconTitle">Full Recon pipeline</h2>
+              <span class="badge badge-active" data-i18n="active">Active</span>
             </div>
             <p class="card-desc" data-i18n="fullReconDesc">
-              Chains Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner in one click, saving a combined report.
+              Chains Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner and saves one combined report.
             </p>
           </div>
         </div>
-        <input type="text" class="input" id="fullReconTarget" placeholder="" aria-label="Full Recon target domain" />
+        <input type="text" class="input ltr-field" id="fullReconTarget" dir="ltr" placeholder="" aria-label="Full Recon target domain" />
         <div class="active-gate">
           <div class="active-gate-note" data-i18n="disclaimer">Only test targets you own or have permission to test. Respect the bug bounty program scope.</div>
           <label class="checkbox-label">
@@ -99,8 +101,8 @@
       <div class="section-head">
         <span class="section-num">01</span>
         <div>
-          <h2 class="section-title" data-i18n="sec01Title">RECONNAISSANCE</h2>
-          <p class="section-sub" data-i18n="sec01Sub">TBHM Discovery phase — passive intelligence and initial live probing (Tools 01–10)</p>
+          <h2 class="section-title" data-i18n="sec01Title">Reconnaissance</h2>
+          <p class="section-sub" data-i18n="sec01Sub">TBHM discovery phase — passive intelligence and initial live probing (Tools 01–10)</p>
         </div>
       </div>
       <div class="tools-grid" id="reconToolsGrid"></div>
@@ -111,7 +113,7 @@
       <div class="section-head">
         <span class="section-num">02</span>
         <div>
-          <h2 class="section-title" data-i18n="sec02Title">CONTENT DISCOVERY</h2>
+          <h2 class="section-title" data-i18n="sec02Title">Content discovery</h2>
           <p class="section-sub" data-i18n="sec02Sub">Robots &amp; Sitemap, Endpoint Extractor, Parameter Miner, Directory Fuzz (Tools 11–14)</p>
         </div>
       </div>
@@ -123,7 +125,7 @@
       <div class="section-head">
         <span class="section-num">03</span>
         <div>
-          <h2 class="section-title" data-i18n="sec03Title">VULNERABILITY CHECKS</h2>
+          <h2 class="section-title" data-i18n="sec03Title">Vulnerability checks</h2>
           <p class="section-sub" data-i18n="sec03Sub">Headers &amp; TLS, Template Vulnerability Scanner, XSS/SQLi/Redirect/CORS Probes (Tools 15–20)</p>
         </div>
       </div>
@@ -135,7 +137,7 @@
       <div class="section-head">
         <span class="section-num">04</span>
         <div>
-          <h2 class="section-title" data-i18n="sec04Title">HELPERS</h2>
+          <h2 class="section-title" data-i18n="sec04Title">Helpers</h2>
           <p class="section-sub" data-i18n="sec04Sub">Encoder Lab, HTTP Request Inspector, Payload Library, CVSS Calculator, CVE Search (Tools 21–25)</p>
         </div>
       </div>
@@ -147,7 +149,7 @@
       <div class="section-head">
         <span class="section-num">05</span>
         <div>
-          <h2 class="section-title" data-i18n="sec05Title">METHODOLOGY</h2>
+          <h2 class="section-title" data-i18n="sec05Title">Methodology</h2>
           <p class="section-sub" data-i18n="sec05Sub">Interactive TBHM Checklist, OWASP Top 10, Learning Hub (Tools 26–28)</p>
         </div>
       </div>
@@ -159,8 +161,8 @@
       <div class="section-head">
         <span class="section-num">06</span>
         <div>
-          <h2 class="section-title" data-i18n="sec06Title">WORKSPACE</h2>
-          <p class="section-sub" data-i18n="sec06Sub">Local Run History and Target Notes &amp; Markdown Report Export (Tools 29–30)</p>
+          <h2 class="section-title" data-i18n="sec06Title">Workspace</h2>
+          <p class="section-sub" data-i18n="sec06Sub">Local Run History and target Notes &amp; Markdown Report Export (Tools 29–30)</p>
         </div>
       </div>
 
@@ -170,31 +172,31 @@
             <div>
               <div class="card-title-row">
                 <span class="card-num">29</span>
-                <h3 class="card-title" data-i18n="historyTitle">RUN HISTORY</h3>
-                <span class="badge badge-passive" data-i18n="localBadge">LOCALSTORAGE</span>
+                <h3 class="card-title" data-i18n="historyTitle">Run history</h3>
+                <span class="badge badge-passive" data-i18n="localBadge">Local</span>
               </div>
               <p class="card-desc" data-i18n="historyDesc">Every tool run is saved locally in your browser with target, timestamp, and summary.</p>
             </div>
-            <button type="button" class="btn-danger-outline" id="clearHistoryBtn" data-i18n="clearAll">Clear All</button>
+            <button type="button" class="btn-danger-outline" id="clearHistoryBtn" data-i18n="clearAll">Clear all</button>
           </div>
           <div id="historyList" class="history-list"></div>
         </div>
 
-        <div class="card" id="card-notes-report">
+        <div class="card card-payoff" id="card-notes-report">
           <div class="card-header">
             <div>
               <div class="card-title-row">
                 <span class="card-num">30</span>
-                <h3 class="card-title" data-i18n="notesTitle">NOTES &amp; REPORT</h3>
-                <span class="badge badge-passive" data-i18n="localBadge">LOCALSTORAGE</span>
+                <h3 class="card-title" data-i18n="notesTitle">Notes &amp; report</h3>
+                <span class="badge badge-passive" data-i18n="localBadge">Local</span>
               </div>
-              <p class="card-desc" data-i18n="notesDesc">Save markdown notes per target and export a combined .md report with all runs.</p>
+              <p class="card-desc" data-i18n="notesDesc">Save Markdown notes per target and export a combined .md report with all runs.</p>
             </div>
           </div>
-          <input type="text" class="input" id="notesTargetInput" placeholder="" aria-label="Notes target domain" />
-          <textarea class="textarea" id="notesTextarea" style="min-height:150px;" placeholder="Write markdown findings, scope notes, reproduction steps..."></textarea>
+          <input type="text" class="input ltr-field" id="notesTargetInput" dir="ltr" placeholder="" aria-label="Notes target domain" />
+          <textarea class="textarea notes-textarea" id="notesTextarea" data-i18n-placeholder="notesPlaceholder" placeholder="Markdown findings, scope notes, reproduction steps"></textarea>
           <div class="input-row">
-            <button type="button" class="btn-outline" id="saveNotesBtn" data-i18n="saveNotesBtn">Save Notes</button>
+            <button type="button" class="btn-outline" id="saveNotesBtn" data-i18n="saveNotesBtn">Save notes</button>
             <button type="button" class="btn-primary" id="exportReportBtn" data-i18n="exportReportBtn">Export report (.md)</button>
           </div>
           <div class="finding-detail" id="notesStatus"></div>
@@ -206,7 +208,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <strong>BOUNTYBOX</strong> · &copy; 2026
+        <strong>BountyBox</strong> · &copy; 2026
       </div>
       <div class="footer-disclaimer" data-i18n="disclaimer">
         Only test targets you own or have permission to test. Respect the bug bounty program scope.
@@ -230,7 +232,6 @@
     <a href="#sec-04" class="dock-item" data-spy="sec-04">04</a>
     <a href="#sec-05" class="dock-item" data-spy="sec-05">05</a>
     <a href="#sec-06" class="dock-item" data-spy="sec-06">06</a>
-    <button type="button" class="dock-item dock-index-btn" id="dockIndexBtn" data-i18n="indexShort">INDEX</button>
   </nav>
 
   <!-- Tools Index Modal -->
@@ -238,7 +239,7 @@
     <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="toolsIndexHeading">
       <div class="modal-header">
         <div>
-          <h2 id="toolsIndexHeading" class="section-title" data-i18n="toolsIndexTitle">TOOLS INDEX (30 TOOLS)</h2>
+          <h2 id="toolsIndexHeading" class="section-title" data-i18n="toolsIndexTitle">Tools Index (30)</h2>
           <p class="section-sub" data-i18n="toolsIndexSub">Complete BountyBox catalog mapped to TBHM &amp; NahamSec methodology phases</p>
         </div>
         <button type="button" class="btn-outline" id="closeIndexBtn" data-i18n="closeBtn">Close</button>
