@@ -228,7 +228,7 @@ window.BOUNTYBOX_I18N = {
     downloadCombinedBtn: "تنزيل التقرير الموحد (.md)",
     runningPipelineMsg: "جاري تشغيل مسار الاستطلاع الكامل (الباحث عن النطاقات ← فحص الاستضافة ← كشف التقنيات ← ماسح الثغرات)",
     sevCritical: "حرج",
-    sevHigh: "عالٍ",
+    sevHigh: "عالي",
     sevMedium: "متوسط",
     sevLow: "منخفض",
     sevInfo: "معلومة"

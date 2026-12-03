@@ -93,6 +93,9 @@
     renderToolGrid('methodologyToolsGrid', '05');
     renderToolsIndex();
     renderHistory();
+    document.querySelectorAll('.sev-chip[data-sev]').forEach((chip) => {
+      chip.textContent = severityLabel(chip.getAttribute('data-sev'));
+    });
   }
 
   function loadHistory() {
@@ -214,7 +217,7 @@
       .slice(0, 200)
       .map((f) => {
         const sev = normalizeSeverity(f.severity);
-        const sevChip = `<span class="sev-chip sev-chip-${sev}">${escapeHtml(severityLabel(sev))}</span>`;
+        const sevChip = `<span class="sev-chip sev-chip-${sev}" data-sev="${sev}">${escapeHtml(severityLabel(sev))}</span>`;
         const countChip = f.count > 1 ? `<span class="dup-count-chip mono">×${f.count}</span>` : '';
         const isDorkLink = tool.id === 'github-dork-builder' && f.evidence && f.evidence.startsWith('https://github.com/search');
         const isInspectorBody = tool.id === 'http-inspector' && f.evidence;
@@ -263,7 +266,7 @@
                ${result.meta.outcomes
                  .map((o) => {
                    const oSev = o.outcome === 'matched' ? (outcomeSevMap[o.id] || 'info') : o.outcome === 'error' ? 'low' : 'info';
-                   const oChip = o.outcome === 'matched' ? `<span class="sev-chip sev-chip-${oSev}">${escapeHtml(severityLabel(oSev))}</span>` : '';
+                   const oChip = o.outcome === 'matched' ? `<span class="sev-chip sev-chip-${oSev}" data-sev="${oSev}">${escapeHtml(severityLabel(oSev))}</span>` : '';
                    return `<li class="finding-item sev-${o.outcome === 'matched' ? oSev : 'info'}">
                      <div class="finding-head">
                        ${oChip}
