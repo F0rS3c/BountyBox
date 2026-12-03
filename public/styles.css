@@ -12,6 +12,7 @@
   --sev-high: #FF7A45;
   --sev-medium: #FFB020;
   --sev-low: #71717A;
+  --sev-info: #64748B;
   --warn: #FFB020;
   --warn-dim: rgba(255, 176, 32, 0.12);
   --danger: #FF4D4F;
@@ -66,12 +67,8 @@ body {
 
 .ltr-field {
   direction: ltr;
-  unicode-bidi: isolate;
-}
-
-[dir="rtl"] input.ltr-field,
-[dir="rtl"] textarea.ltr-field {
-  text-align: end;
+  text-align: left;
+  unicode-bidi: embed;
 }
 
 /* Topbar */
@@ -614,6 +611,80 @@ body {
 
 .finding-item.sev-low {
   border-inline-start-color: var(--sev-low);
+}
+
+.finding-item.sev-info {
+  border-inline-start-color: var(--sev-info);
+}
+
+.finding-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sev-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+[dir="rtl"] .sev-chip {
+  font-family: var(--font-ar);
+  font-size: 13px;
+}
+
+.sev-chip-critical {
+  color: var(--sev-critical);
+  border-color: rgba(255, 77, 79, 0.4);
+}
+
+.sev-chip-high {
+  color: var(--sev-high);
+  border-color: rgba(255, 122, 69, 0.4);
+}
+
+.sev-chip-medium {
+  color: var(--sev-medium);
+  border-color: rgba(255, 176, 32, 0.4);
+}
+
+.sev-chip-low {
+  color: var(--sev-low);
+  border-color: rgba(113, 113, 122, 0.4);
+}
+
+.sev-chip-info {
+  color: var(--sev-info);
+  border-color: rgba(100, 116, 139, 0.4);
+}
+
+.dup-count-chip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.finding-evidence {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+[dir="rtl"] .finding-evidence {
+  font-size: 13px;
 }
 
 .finding-title {

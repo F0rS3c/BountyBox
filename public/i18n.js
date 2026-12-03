@@ -70,7 +70,12 @@ window.BOUNTYBOX_I18N = {
     delayLabel: "Delay between requests (ms)",
     crawlLiveLabel: "Crawl live URL instead of parsing pasted text (Active)",
     downloadCombinedBtn: "Download combined report (.md)",
-    runningPipelineMsg: "Running Full Recon pipeline (Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner)"
+    runningPipelineMsg: "Running Full Recon pipeline (Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner)",
+    sevCritical: "Critical",
+    sevHigh: "High",
+    sevMedium: "Medium",
+    sevLow: "Low",
+    sevInfo: "Info"
   },
   fr: {
     brandSub: "Console de terrain bug bounty",
@@ -143,7 +148,12 @@ window.BOUNTYBOX_I18N = {
     delayLabel: "Délai entre requêtes (ms)",
     crawlLiveLabel: "Explorer l'URL en direct au lieu d'analyser le texte collé (Actif)",
     downloadCombinedBtn: "Télécharger le rapport combiné (.md)",
-    runningPipelineMsg: "Exécution du pipeline Full Recon (Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner)"
+    runningPipelineMsg: "Exécution du pipeline Full Recon (Subdomain Finder → Live Host Probe → Tech Detect → Vulnerability Scanner)",
+    sevCritical: "Critique",
+    sevHigh: "Élevé",
+    sevMedium: "Moyen",
+    sevLow: "Faible",
+    sevInfo: "Info"
   },
   ar: {
     brandSub: "وحدة تحكم ميدانية لصيد الثغرات",
@@ -216,6 +226,11 @@ window.BOUNTYBOX_I18N = {
     delayLabel: "التأخير بين الطلبات (مللي ثانية)",
     crawlLiveLabel: "فحص الرابط مباشرة بدلاً من تحليل النص الملصق (نشط)",
     downloadCombinedBtn: "تنزيل التقرير الموحد (.md)",
-    runningPipelineMsg: "جاري تشغيل مسار الاستطلاع الكامل (الباحث عن النطاقات ← فحص الاستضافة ← كشف التقنيات ← ماسح الثغرات)"
+    runningPipelineMsg: "جاري تشغيل مسار الاستطلاع الكامل (الباحث عن النطاقات ← فحص الاستضافة ← كشف التقنيات ← ماسح الثغرات)",
+    sevCritical: "حرج",
+    sevHigh: "عالٍ",
+    sevMedium: "متوسط",
+    sevLow: "منخفض",
+    sevInfo: "معلومة"
   }
 };

@@ -158,6 +158,41 @@
     });
   }
 
+  function normalizeSeverity(sev) {
+    const s = String(sev || '').toLowerCase().trim();
+    if (s === 'critical' || s === 'high' || s === 'medium' || s === 'low' || s === 'info') return s;
+    return 'info';
+  }
+
+  function severityLabel(sev) {
+    const norm = normalizeSeverity(sev);
+    if (norm === 'critical') return t('sevCritical');
+    if (norm === 'high') return t('sevHigh');
+    if (norm === 'medium') return t('sevMedium');
+    if (norm === 'low') return t('sevLow');
+    return t('sevInfo');
+  }
+
+  function groupExactFindings(findings) {
+    const map = new Map();
+    const groups = [];
+    for (const f of findings) {
+      const sev = normalizeSeverity(f.severity);
+      const title = String(f.title || '');
+      const detail = String(f.detail || '');
+      const evidence = String(f.evidence || '');
+      const key = `${sev}\0${title}\0${detail}\0${evidence}`;
+      if (map.has(key)) {
+        map.get(key).count += 1;
+      } else {
+        const entry = { ...f, severity: sev, count: 1 };
+        map.set(key, entry);
+        groups.push(entry);
+      }
+    }
+    return groups;
+  }
+
   function renderToolResult(tool, result) {
     const box = document.getElementById(`result-${tool.id}`);
     if (!box) return;
@@ -165,6 +200,7 @@
 
     const statusClass = result.status === 'error' ? 'error' : 'ok';
     const findings = Array.isArray(result.findings) ? result.findings : [];
+    const groupedFindings = groupExactFindings(findings);
 
     let extraActions = '';
     if (tool.id === 'subdomain-finder' && result.meta?.subdomains?.length > 0) {
@@ -174,18 +210,31 @@
       extraActions += `<button type="button" class="btn-outline copy-all-btn">${escapeHtml(t('copyAll'))}</button>`;
     }
 
-    const listHtml = findings
+    const listHtml = groupedFindings
       .slice(0, 200)
       .map((f) => {
-        const isLink = tool.id === 'github-dork-builder' && f.evidence && f.evidence.startsWith('https://github.com/search');
-        const detailHtml = isLink
-          ? `<a class="finding-link" href="${escapeHtml(f.evidence)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.detail)}</a>`
+        const sev = normalizeSeverity(f.severity);
+        const sevChip = `<span class="sev-chip sev-chip-${sev}">${escapeHtml(severityLabel(sev))}</span>`;
+        const countChip = f.count > 1 ? `<span class="dup-count-chip mono">×${f.count}</span>` : '';
+        const isDorkLink = tool.id === 'github-dork-builder' && f.evidence && f.evidence.startsWith('https://github.com/search');
+        const isInspectorBody = tool.id === 'http-inspector' && f.evidence;
+        const detailHtml = isDorkLink
+          ? `<a class="finding-link ltr-field" dir="ltr" href="${escapeHtml(f.evidence)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.detail)}</a>`
           : escapeHtml(f.detail || '');
-        const bodyPreview = tool.id === 'http-inspector' && f.evidence ? `<pre class="result-pre">${escapeHtml(f.evidence)}</pre>` : '';
+        const evidenceHtml =
+          tool.id === 'vuln-scanner' && f.evidence && !isDorkLink && !isInspectorBody
+            ? `<div class="finding-evidence mono ltr-field" dir="ltr">${escapeHtml(f.evidence)}</div>`
+            : '';
+        const bodyPreview = isInspectorBody ? `<pre class="result-pre ltr-field" dir="ltr">${escapeHtml(f.evidence)}</pre>` : '';
         return `
-        <li class="finding-item sev-${escapeHtml(f.severity || 'info')}">
-          <div class="finding-title">${escapeHtml(f.title)}</div>
+        <li class="finding-item sev-${sev}">
+          <div class="finding-head">
+            ${sevChip}
+            <div class="finding-title">${escapeHtml(f.title)}</div>
+            ${countChip}
+          </div>
           <div class="finding-detail">${detailHtml}</div>
+          ${evidenceHtml}
           ${bodyPreview}
         </li>`;
       })
@@ -196,18 +245,33 @@
         ? `<div class="finding-detail discovery-line">Discovery: crawled ${result.meta.discovery.crawledPages?.length || 0} page(s), found ${result.meta.discovery.discoveredParams?.length || 0} parameter(s)${result.meta.discovery.discoveredParams?.length ? ' (' + escapeHtml(result.meta.discovery.discoveredParams.join(', ')) + ')' : ''}.</div>`
         : '';
 
+    const outcomeSevMap = {};
+    if (tool.id === 'vuln-scanner') {
+      for (const f of findings) {
+        const m = String(f.title || '').match(/^\[([^\]]+)\]/);
+        if (m && !outcomeSevMap[m[1]]) {
+          outcomeSevMap[m[1]] = normalizeSeverity(f.severity);
+        }
+      }
+    }
+
     const outcomesHtml =
       tool.id === 'vuln-scanner' && Array.isArray(result.meta?.outcomes) && result.meta.outcomes.length > 0
         ? `<details class="result-meta outcomes-details">
              <summary class="outcomes-summary">Per-template outcomes (${result.meta.outcomes.length} templates)</summary>
              <ul class="findings-list">
                ${result.meta.outcomes
-                 .map(
-                   (o) => `<li class="finding-item">
-                     <div class="finding-title">[${escapeHtml(o.id)}] ${escapeHtml(o.name || o.id)} — <strong>${escapeHtml(o.outcome)}</strong></div>
+                 .map((o) => {
+                   const oSev = o.outcome === 'matched' ? (outcomeSevMap[o.id] || 'info') : o.outcome === 'error' ? 'low' : 'info';
+                   const oChip = o.outcome === 'matched' ? `<span class="sev-chip sev-chip-${oSev}">${escapeHtml(severityLabel(oSev))}</span>` : '';
+                   return `<li class="finding-item sev-${o.outcome === 'matched' ? oSev : 'info'}">
+                     <div class="finding-head">
+                       ${oChip}
+                       <div class="finding-title">[${escapeHtml(o.id)}] ${escapeHtml(o.name || o.id)} — <strong>${escapeHtml(o.outcome)}</strong></div>
+                     </div>
                      ${o.reason ? `<div class="finding-detail">${escapeHtml(o.reason)}</div>` : ''}
-                   </li>`
-                 )
+                   </li>`;
+                 })
                  .join('')}
              </ul>
            </details>`
@@ -726,14 +790,18 @@
     const activePill = document.querySelector('#phaseFilterPills .pill.active');
     const phase = activePill ? activePill.getAttribute('data-phase') : 'all';
 
-    document.querySelectorAll('.phase-section').forEach((sec) => {
-      const secPhase = sec.getAttribute('data-section');
-      sec.hidden = phase !== 'all' && phase !== secPhase;
-    });
-
     document.querySelectorAll('.tool-card').forEach((card) => {
       const hay = card.getAttribute('data-search') || '';
       card.hidden = query !== '' && !hay.includes(query);
+    });
+
+    document.querySelectorAll('.phase-section').forEach((sec) => {
+      const secPhase = sec.getAttribute('data-section');
+      const hiddenByPhase = phase !== 'all' && phase !== secPhase;
+      const cardsInSection = sec.querySelectorAll('.tool-card');
+      const visibleCards = sec.querySelectorAll('.tool-card:not([hidden])');
+      const hiddenBySearch = query !== '' && secPhase && secPhase !== '06' && cardsInSection.length > 0 && visibleCards.length === 0;
+      sec.hidden = hiddenByPhase || hiddenBySearch;
     });
   }
 
