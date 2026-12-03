@@ -1,6 +1,10 @@
 (function () {
   const HISTORY_KEY = 'bountybox_history_v1';
   let currentLang = 'en';
+  let templateCount = 26;
+  const lastResults = {};
+  let lastFullReconResult = null;
+
   const widgetState = {
     encoder: { text: '', mode: 'b64e', output: '' },
     payloadFilter: '',
@@ -24,13 +28,13 @@
     { num: '11', id: 'robots-sitemap', phase: '02', active: true, phaseReady: 2, name: 'Robots & Sitemap', desc: 'Fetch /robots.txt and /sitemap.xml and list disallowed paths and sitemap URLs.', placeholder: 'https://example.com' },
     { num: '12', id: 'endpoint-extractor', phase: '02', active: false, phaseReady: 2, multiline: true, crawlOption: true, name: 'Endpoint Extractor', desc: 'Extract unique endpoints and parameters from pasted URLs/JS (or crawl live when checked).', placeholder: 'https://example.com/api/v1/users?id=1\n"/api/v2/orders"' },
     { num: '13', id: 'parameter-miner', phase: '02', active: false, phaseReady: 2, multiline: true, defaultValue: 'https://example.com/search?q=test&page=1\nhttps://example.com/item?id=42&redirect=/home', name: 'Parameter Miner', desc: 'Extract query parameter names & gf-style patterns from a URL list.', placeholder: 'https://example.com/search?q=test&page=1\nhttps://example.com/item?id=42&redirect=/home' },
-    { num: '14', id: 'directory-fuzz', phase: '02', active: true, phaseReady: 2, fuzzExtras: true, note: 'Uses built-in 200-path wordlist (max 3 concurrent, ~30s at 150ms delay to avoid blocks). Full wordlists (SecLists) belong on a personal server.', name: 'Directory Fuzz', desc: 'Server-side path fuzzing against ~200 common paths (200/301/302/403).', placeholder: 'https://example.com' },
+    { num: '14', id: 'directory-fuzz', phase: '02', active: true, phaseReady: 2, fuzzExtras: true, noteKey: 'noteDirFuzz', name: 'Directory Fuzz', desc: 'Server-side path fuzzing against ~200 common paths (200/301/302/403).', placeholder: 'https://example.com' },
 
     // Phase 2 — 03 Vulnerability Checks
     { num: '15', id: 'headers-tls', phase: '03', active: true, phaseReady: 2, name: 'Headers & TLS', desc: 'Security headers score, TLS version, certificate details, and cookie flags (0–100 & grade).', placeholder: 'https://example.com' },
     { num: '16', id: 'vuln-scanner', phase: '03', active: true, phaseReady: 2, name: 'Vulnerability Scanner', desc: 'BountyBox JSON template engine running built-in checks from templates/.', placeholder: 'https://example.com' },
-    { num: '17', id: 'reflected-xss', phase: '03', active: true, phaseReady: 2, note: 'Detection only: injects a harmless random alphanumeric canary (never alert() or script payloads).', name: 'Reflected XSS Probe', desc: 'Check if a harmless canary is reflected unencoded and identify its HTML/JS context.', placeholder: 'https://example.com/search?q=test' },
-    { num: '18', id: 'sqli-probe', phase: '03', active: true, phaseReady: 2, note: 'Detection only: appends a single quote and checks for DB error patterns. No data extraction.', name: 'SQLi Error Probe', desc: 'Detect MySQL, Postgres, MSSQL, Oracle, and SQLite error signatures.', placeholder: 'https://example.com/item?id=1' },
+    { num: '17', id: 'reflected-xss', phase: '03', active: true, phaseReady: 2, noteKey: 'noteReflectedXss', name: 'Reflected XSS Probe', desc: 'Check if a harmless canary is reflected unencoded and identify its HTML/JS context.', placeholder: 'https://example.com/search?q=test' },
+    { num: '18', id: 'sqli-probe', phase: '03', active: true, phaseReady: 2, noteKey: 'noteSqliProbe', name: 'SQLi Error Probe', desc: 'Detect MySQL, Postgres, MSSQL, Oracle, and SQLite error signatures.', placeholder: 'https://example.com/item?id=1' },
     { num: '19', id: 'open-redirect', phase: '03', active: true, phaseReady: 2, name: 'Open Redirect Check', desc: 'Test ?next=, ?url=, ?redirect=, ?return=, ?returnTo=, ?goto=, ?dest= with https://evil.example.com.', placeholder: 'https://example.com' },
     { num: '20', id: 'cors-check', phase: '03', active: true, phaseReady: 2, name: 'CORS Misconfig Check', desc: 'Send Origin: https://evil.example.com and check ACAO reflection with credentials.', placeholder: 'https://example.com' },
 
@@ -64,8 +68,36 @@
     { cat: 'IDOR', title: 'Numeric ID Swap', payload: 'GET /api/v1/users/1002 -> /api/v1/users/1001', source: 'PortSwigger Access Control' }
   ];
 
+  function hasKey(key) {
+    return Boolean(
+      (window.BOUNTYBOX_I18N[currentLang] && window.BOUNTYBOX_I18N[currentLang][key] !== undefined) ||
+      (window.BOUNTYBOX_I18N.en && window.BOUNTYBOX_I18N.en[key] !== undefined)
+    );
+  }
+
   function t(key) {
     return (window.BOUNTYBOX_I18N[currentLang] && window.BOUNTYBOX_I18N[currentLang][key]) || window.BOUNTYBOX_I18N.en[key] || key;
+  }
+
+  function tf(key, vars = {}) {
+    let str = t(key);
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+    return str;
+  }
+
+  function getToolName(id, fallback = '') {
+    if (id === 'full-recon') return t('fullReconTitle');
+    const key = `tool_${id}_name`;
+    return hasKey(key) ? t(key) : fallback || id;
+  }
+
+  function getToolDesc(id, fallback = '') {
+    const key = `tool_${id}_desc`;
+    if (!hasKey(key)) return fallback;
+    if (id === 'vuln-scanner') return tf(key, { count: templateCount });
+    return t(key);
   }
 
   function escapeHtml(str) {
@@ -93,9 +125,9 @@
     renderToolGrid('methodologyToolsGrid', '05');
     renderToolsIndex();
     renderHistory();
-    document.querySelectorAll('.sev-chip[data-sev]').forEach((chip) => {
-      chip.textContent = severityLabel(chip.getAttribute('data-sev'));
-    });
+    if (lastFullReconResult) {
+      renderFullReconResult(lastFullReconResult);
+    }
   }
 
   function loadHistory() {
@@ -126,7 +158,7 @@
         (item, idx) => `
       <div class="history-row">
         <div class="history-info">
-          <div class="history-summary">${escapeHtml(item.toolName)}: ${escapeHtml(item.summary)}</div>
+          <div class="history-summary">${escapeHtml(getToolName(item.toolId, item.toolName))}: ${escapeHtml(item.summary)}</div>
           <div class="history-sub">${escapeHtml(item.target)} · ${escapeHtml(new Date(item.timestamp).toLocaleString())}</div>
         </div>
         <div class="history-btns">
@@ -196,6 +228,42 @@
     return groups;
   }
 
+  function localizeScannerFinding(f) {
+    const rawTitle = String(f.title || '');
+    const rawDetail = String(f.detail || '');
+    const match = rawTitle.match(/^\[([a-z0-9-]+)\]\s+(.+)$/i);
+    if (!match) return { title: rawTitle, detail: rawDetail };
+
+    const tplId = match[1];
+    const restTitle = match[2];
+    const nameKey = `tplName_${tplId}`;
+    const descKey = `tplDesc_${tplId}`;
+
+    let localizedTitle = rawTitle;
+    if (hasKey(nameKey) && !/^Error:/i.test(restTitle) && !/^Possible SQLi/i.test(restTitle)) {
+      const paramSuffixMatch = restTitle.match(/(\s*\([^)]+\))$/);
+      const suffix = paramSuffixMatch ? paramSuffixMatch[1] : '';
+      localizedTitle = `[${tplId}] ${t(nameKey)}${suffix}`;
+    }
+
+    let localizedDetail = rawDetail;
+    const evMatch = String(f.evidence || '').match(/^(\S+)\s+\[HTTP\s+(\d+)\]$/i);
+    if (hasKey(descKey) && evMatch && !/^Error payload triggered/i.test(rawDetail) && !/^Template request failed/i.test(rawDetail)) {
+      const suffix = tf('matchedAtSuffix', { url: evMatch[1], status: evMatch[2] });
+      localizedDetail = `${t(descKey)} (${suffix})`;
+    }
+
+    return { title: localizedTitle, detail: localizedDetail };
+  }
+
+  function outcomeLabel(outcome) {
+    const o = String(outcome || '').toLowerCase();
+    if (o === 'matched') return t('outcomeMatched');
+    if (o === 'not matched') return t('outcomeNotMatched');
+    if (o === 'error') return t('outcomeError');
+    return outcome;
+  }
+
   function renderToolResult(tool, result) {
     const box = document.getElementById(`result-${tool.id}`);
     if (!box) return;
@@ -221,9 +289,10 @@
         const countChip = f.count > 1 ? `<span class="dup-count-chip mono">×${f.count}</span>` : '';
         const isDorkLink = tool.id === 'github-dork-builder' && f.evidence && f.evidence.startsWith('https://github.com/search');
         const isInspectorBody = tool.id === 'http-inspector' && f.evidence;
+        const display = tool.id === 'vuln-scanner' ? localizeScannerFinding(f) : { title: f.title, detail: f.detail };
         const detailHtml = isDorkLink
-          ? `<a class="finding-link ltr-field" dir="ltr" href="${escapeHtml(f.evidence)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.detail)}</a>`
-          : escapeHtml(f.detail || '');
+          ? `<a class="finding-link ltr-field" dir="ltr" href="${escapeHtml(f.evidence)}" target="_blank" rel="noopener noreferrer">${escapeHtml(display.detail)}</a>`
+          : escapeHtml(display.detail || '');
         const evidenceHtml =
           tool.id === 'vuln-scanner' && f.evidence && !isDorkLink && !isInspectorBody
             ? `<div class="finding-evidence mono ltr-field" dir="ltr">${escapeHtml(f.evidence)}</div>`
@@ -233,7 +302,7 @@
         <li class="finding-item sev-${sev}">
           <div class="finding-head">
             ${sevChip}
-            <div class="finding-title">${escapeHtml(f.title)}</div>
+            <div class="finding-title">${escapeHtml(display.title)}</div>
             ${countChip}
           </div>
           <div class="finding-detail">${detailHtml}</div>
@@ -245,7 +314,12 @@
 
     const discoveryHtml =
       tool.id === 'vuln-scanner' && result.meta?.discovery
-        ? `<div class="finding-detail discovery-line">Discovery: crawled ${result.meta.discovery.crawledPages?.length || 0} page(s), found ${result.meta.discovery.discoveredParams?.length || 0} parameter(s)${result.meta.discovery.discoveredParams?.length ? ' (' + escapeHtml(result.meta.discovery.discoveredParams.join(', ')) + ')' : ''}.</div>`
+        ? `<div class="finding-detail discovery-line">${escapeHtml(
+            tf('discoverySummary', {
+              pages: result.meta.discovery.crawledPages?.length || 0,
+              params: result.meta.discovery.discoveredParams?.length || 0
+            })
+          )}${result.meta.discovery.discoveredParams?.length ? ' (' + escapeHtml(result.meta.discovery.discoveredParams.join(', ')) + ')' : ''}.</div>`
         : '';
 
     const outcomeSevMap = {};
@@ -261,16 +335,17 @@
     const outcomesHtml =
       tool.id === 'vuln-scanner' && Array.isArray(result.meta?.outcomes) && result.meta.outcomes.length > 0
         ? `<details class="result-meta outcomes-details">
-             <summary class="outcomes-summary">Per-template outcomes (${result.meta.outcomes.length} templates)</summary>
+             <summary class="outcomes-summary">${escapeHtml(tf('outcomesSummary', { count: result.meta.outcomes.length }))}</summary>
              <ul class="findings-list">
                ${result.meta.outcomes
                  .map((o) => {
                    const oSev = o.outcome === 'matched' ? (outcomeSevMap[o.id] || 'info') : o.outcome === 'error' ? 'low' : 'info';
                    const oChip = o.outcome === 'matched' ? `<span class="sev-chip sev-chip-${oSev}" data-sev="${oSev}">${escapeHtml(severityLabel(oSev))}</span>` : '';
+                   const tplName = hasKey(`tplName_${o.id}`) ? t(`tplName_${o.id}`) : (o.name || o.id);
                    return `<li class="finding-item sev-${o.outcome === 'matched' ? oSev : 'info'}">
                      <div class="finding-head">
                        ${oChip}
-                       <div class="finding-title">[${escapeHtml(o.id)}] ${escapeHtml(o.name || o.id)} — <strong>${escapeHtml(o.outcome)}</strong></div>
+                       <div class="finding-title">[${escapeHtml(o.id)}] ${escapeHtml(tplName)} — <strong>${escapeHtml(outcomeLabel(o.outcome))}</strong></div>
                      </div>
                      ${o.reason ? `<div class="finding-detail">${escapeHtml(o.reason)}</div>` : ''}
                    </li>`;
@@ -317,21 +392,21 @@
   function renderEncoderWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     body.innerHTML = `
-      <textarea class="textarea enc-input ltr-field" dir="ltr" placeholder="Paste text, Base64, URL, hex, JWT, or hash"></textarea>
+      <textarea class="textarea enc-input ltr-field" dir="ltr" placeholder="${escapeHtml(t('phEncInput'))}"></textarea>
       <div class="input-row">
         <select class="input enc-mode">
-          <option value="b64e">Base64 Encode</option>
-          <option value="b64d">Base64 Decode</option>
-          <option value="urle">URL Encode</option>
-          <option value="urld">URL Decode</option>
-          <option value="hexe">Hex Encode</option>
-          <option value="hexd">Hex Decode</option>
-          <option value="htmle">HTML Entities Encode</option>
-          <option value="htmld">HTML Entities Decode</option>
-          <option value="jwt">JWT Decode (signature not verified)</option>
-          <option value="hash">Hash Identifier</option>
+          <option value="b64e">${escapeHtml(t('encOptB64e'))}</option>
+          <option value="b64d">${escapeHtml(t('encOptB64d'))}</option>
+          <option value="urle">${escapeHtml(t('encOptUrle'))}</option>
+          <option value="urld">${escapeHtml(t('encOptUrld'))}</option>
+          <option value="hexe">${escapeHtml(t('encOptHexe'))}</option>
+          <option value="hexd">${escapeHtml(t('encOptHexd'))}</option>
+          <option value="htmle">${escapeHtml(t('encOptHtmle'))}</option>
+          <option value="htmld">${escapeHtml(t('encOptHtmld'))}</option>
+          <option value="jwt">${escapeHtml(t('encOptJwt'))}</option>
+          <option value="hash">${escapeHtml(t('encOptHash'))}</option>
         </select>
-        <button type="button" class="btn-primary enc-run">Transform</button>
+        <button type="button" class="btn-primary enc-run">${escapeHtml(t('transformBtn'))}</button>
       </div>
       <div class="result-box enc-out ltr-field" dir="ltr" hidden></div>
     `;
@@ -371,9 +446,9 @@
           res = el.value;
         } else if (mode === 'jwt') {
           const parts = val.trim().split('.');
-          if (parts.length < 2) throw new Error('Invalid JWT format.');
+          if (parts.length < 2) throw new Error(t('jwtInvalidErr'));
           const decodePart = (p) => JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')));
-          res = JSON.stringify({ header: decodePart(parts[0]), payload: decodePart(parts[1]), signature: 'NOT VERIFIED (client-side decode only)' }, null, 2);
+          res = JSON.stringify({ header: decodePart(parts[0]), payload: decodePart(parts[1]), signature: t('jwtNotVerified') }, null, 2);
         } else if (mode === 'hash') {
           const s = val.trim();
           const matches = [];
@@ -382,7 +457,7 @@
           if (/^[a-f0-9]{64}$/i.test(s)) matches.push('SHA-256');
           if (/^[a-f0-9]{128}$/i.test(s)) matches.push('SHA-512');
           if (/^\$2[aby]\$\d{2}\$/.test(s)) matches.push('bcrypt');
-          res = matches.length ? `Possible hash type(s): ${matches.join(', ')}` : 'Unknown hash format.';
+          res = matches.length ? `${t('hashPossible')} ${matches.join(', ')}` : t('hashUnknown');
         }
       } catch (e) {
         res = `Error: ${e.message}`;
@@ -396,8 +471,8 @@
   function renderPayloadsWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     body.innerHTML = `
-      <input type="search" class="input payload-filter" placeholder="Filter payloads (XSS, SQLi, SSRF, SSTI, XXE, IDOR)" />
-      <div class="finding-detail">Source: <a class="finding-link" href="https://portswigger.net/web-security/cross-site-scripting/cheat-sheet" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy Cheat Sheets</a></div>
+      <input type="search" class="input payload-filter" placeholder="${escapeHtml(t('phPayloadFilter'))}" />
+      <div class="finding-detail">${escapeHtml(t('payloadSourceLabel'))} <a class="finding-link" href="https://portswigger.net/web-security/cross-site-scripting/cheat-sheet" target="_blank" rel="noopener noreferrer">${escapeHtml(t('portswiggerCheatSheets'))}</a></div>
       <ul class="findings-list payload-list"></ul>
     `;
     const listEl = body.querySelector('.payload-list');
@@ -412,7 +487,7 @@
             <div class="finding-title">[${escapeHtml(p.cat)}] ${escapeHtml(p.title)}</div>
             <div class="finding-detail"><code>${escapeHtml(p.payload)}</code></div>
           </div>
-          <button type="button" class="btn-outline copy-pl-btn nowrap-btn" data-pl-idx="${i}">Copy</button>
+          <button type="button" class="btn-outline copy-pl-btn nowrap-btn" data-pl-idx="${i}">${escapeHtml(t('copyBtn'))}</button>
         </li>`
         )
         .join('');
@@ -421,7 +496,7 @@
           const item = filtered[Number(btn.getAttribute('data-pl-idx'))];
           await navigator.clipboard.writeText(item.payload);
           btn.textContent = t('copied');
-          setTimeout(() => (btn.textContent = 'Copy'), 1200);
+          setTimeout(() => (btn.textContent = t('copyBtn')), 1200);
         });
       });
     };
@@ -437,14 +512,14 @@
   function renderCvssWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     const metrics = [
-      { id: 'AV', label: 'Attack Vector', opts: [['N', 'Network', 0.85], ['A', 'Adjacent', 0.62], ['L', 'Local', 0.55], ['P', 'Physical', 0.2]] },
-      { id: 'AC', label: 'Attack Complexity', opts: [['L', 'Low', 0.77], ['H', 'High', 0.44]] },
-      { id: 'PR', label: 'Privileges Required', opts: [['N', 'None', 0.85], ['L', 'Low', 0.62], ['H', 'High', 0.27]] },
-      { id: 'UI', label: 'User Interaction', opts: [['N', 'None', 0.85], ['R', 'Required', 0.62]] },
-      { id: 'S', label: 'Scope', opts: [['U', 'Unchanged', 0], ['C', 'Changed', 1]] },
-      { id: 'C', label: 'Confidentiality', opts: [['H', 'High', 0.56], ['L', 'Low', 0.22], ['N', 'None', 0]] },
-      { id: 'I', label: 'Integrity', opts: [['H', 'High', 0.56], ['L', 'Low', 0.22], ['N', 'None', 0]] },
-      { id: 'A', label: 'Availability', opts: [['H', 'High', 0.56], ['L', 'Low', 0.22], ['N', 'None', 0]] }
+      { id: 'AV', label: t('cvssMetricAV'), opts: [['N', t('cvssOptN'), 0.85], ['A', t('cvssOptA'), 0.62], ['L', t('cvssOptL'), 0.55], ['P', t('cvssOptP'), 0.2]] },
+      { id: 'AC', label: t('cvssMetricAC'), opts: [['L', t('cvssOptLow'), 0.77], ['H', t('cvssOptHigh'), 0.44]] },
+      { id: 'PR', label: t('cvssMetricPR'), opts: [['N', t('cvssOptNone'), 0.85], ['L', t('cvssOptLow'), 0.62], ['H', t('cvssOptHigh'), 0.27]] },
+      { id: 'UI', label: t('cvssMetricUI'), opts: [['N', t('cvssOptNone'), 0.85], ['R', t('cvssOptReq'), 0.62]] },
+      { id: 'S', label: t('cvssMetricS'), opts: [['U', t('cvssOptUnchanged'), 0], ['C', t('cvssOptChanged'), 1]] },
+      { id: 'C', label: t('cvssMetricC'), opts: [['H', t('cvssOptHigh'), 0.56], ['L', t('cvssOptLow'), 0.22], ['N', t('cvssOptNone'), 0]] },
+      { id: 'I', label: t('cvssMetricI'), opts: [['H', t('cvssOptHigh'), 0.56], ['L', t('cvssOptLow'), 0.22], ['N', t('cvssOptNone'), 0]] },
+      { id: 'A', label: t('cvssMetricA'), opts: [['H', t('cvssOptHigh'), 0.56], ['L', t('cvssOptLow'), 0.22], ['N', t('cvssOptNone'), 0]] }
     ];
 
     body.innerHTML = `
@@ -453,9 +528,9 @@
           .map(
             (m) => `
           <label class="cvss-field">
-            <span>${m.label} (${m.id})</span>
+            <span>${escapeHtml(m.label)} (${m.id})</span>
             <select class="input cvss-select" data-metric="${m.id}">
-              ${m.opts.map(([code, label]) => `<option value="${code}">${code} — ${label}</option>`).join('')}
+              ${m.opts.map(([code, label]) => `<option value="${code}">${code} — ${escapeHtml(label)}</option>`).join('')}
             </select>
           </label>`
           )
@@ -488,15 +563,15 @@
         const raw = scopeChanged ? Math.min(1.08 * (impact + exploitability), 10) : Math.min(impact + exploitability, 10);
         baseScore = Math.ceil(raw * 10) / 10;
       }
-      let rating = 'None';
-      if (baseScore >= 9.0) rating = 'Critical';
-      else if (baseScore >= 7.0) rating = 'High';
-      else if (baseScore >= 4.0) rating = 'Medium';
-      else if (baseScore > 0) rating = 'Low';
+      let rating = t('noneLabel');
+      if (baseScore >= 9.0) rating = t('sevCritical');
+      else if (baseScore >= 7.0) rating = t('sevHigh');
+      else if (baseScore >= 4.0) rating = t('sevMedium');
+      else if (baseScore > 0) rating = t('sevLow');
 
       const vector = `CVSS:3.1/AV:${vals.AV}/AC:${vals.AC}/PR:${vals.PR}/UI:${vals.UI}/S:${vals.S}/C:${vals.C}/I:${vals.I}/A:${vals.A}`;
       body.querySelector('.cvss-out').innerHTML = `
-        <div class="result-summary ok">Base Score: ${baseScore.toFixed(1)} (${rating})</div>
+        <div class="result-summary ok">${escapeHtml(t('baseScoreLabel'))}: ${baseScore.toFixed(1)} (${escapeHtml(rating)})</div>
         <div class="finding-detail"><code>${vector}</code></div>
       `;
     };
@@ -513,13 +588,22 @@
     if (!grid) return;
 
     const existingValues = {};
-    const existingResults = {};
+    const existingExtras = {};
     grid.querySelectorAll('.tool-card').forEach((card) => {
       const id = card.getAttribute('data-tool-id');
       const input = card.querySelector('.tool-target-input');
-      const resBox = card.querySelector('.result-box');
       if (id && input) existingValues[id] = input.value;
-      if (id && resBox && !resBox.hidden) existingResults[id] = resBox.innerHTML;
+      if (id) {
+        existingExtras[id] = {
+          waybackExt: card.querySelector('.wayback-ext')?.value || '',
+          waybackKw: card.querySelector('.wayback-kw')?.value || '',
+          fuzzDelay: card.querySelector('.fuzz-delay')?.value || '150',
+          crawlLive: Boolean(card.querySelector('.crawl-live-checkbox')?.checked),
+          inspMethod: card.querySelector('.inspector-method')?.value || 'GET',
+          inspHeaders: card.querySelector('.inspector-headers')?.value || '',
+          inspBody: card.querySelector('.inspector-body')?.value || ''
+        };
+      }
     });
 
     const tools = ALL_TOOLS_CATALOG.filter((item) => item.phase === phaseCode && item.phaseReady <= 3);
@@ -527,18 +611,21 @@
       .map((tool) => {
         const badgeClass = tool.active ? 'badge-active' : 'badge-passive';
         const badgeText = tool.active ? t('active') : t('passive');
+        const locName = getToolName(tool.id, tool.name);
+        const locDesc = getToolDesc(tool.id, tool.desc);
+        const searchIndex = `${tool.name} ${tool.desc} ${tool.id} ${locName} ${locDesc}`.toLowerCase();
 
         if (tool.customWidget) {
           return `
-          <article class="card tool-card" id="card-${tool.id}" data-tool-id="${tool.id}" data-search="${escapeHtml((tool.name + ' ' + tool.desc + ' ' + tool.id).toLowerCase())}">
+          <article class="card tool-card" id="card-${tool.id}" data-tool-id="${tool.id}" data-search="${escapeHtml(searchIndex)}">
             <div class="card-header">
               <div>
                 <div class="card-title-row">
                   <span class="card-num">${tool.num}</span>
-                  <h3 class="card-title">${escapeHtml(tool.name)}</h3>
+                  <h3 class="card-title">${escapeHtml(locName)}</h3>
                   <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
                 </div>
-                <p class="card-desc">${escapeHtml(tool.desc)}</p>
+                <p class="card-desc">${escapeHtml(locDesc)}</p>
               </div>
             </div>
             <div class="custom-widget-body"></div>
@@ -550,10 +637,11 @@
           ? `<textarea class="textarea tool-target-input ltr-field" dir="ltr">${escapeHtml(initialVal)}</textarea>`
           : `<input type="text" class="input tool-target-input ltr-field" dir="ltr" value="${escapeHtml(initialVal)}" />`;
 
+        const ex = existingExtras[tool.id] || {};
         const waybackExtras = tool.waybackExtras
           ? `<div class="input-row">
-               <input type="text" class="input wayback-ext ltr-field" dir="ltr" placeholder="Extension (js, php, json)" />
-               <input type="text" class="input wayback-kw ltr-field" dir="ltr" placeholder="Keyword (admin, api, login)" />
+               <input type="text" class="input wayback-ext ltr-field" dir="ltr" placeholder="${escapeHtml(t('phWaybackExt'))}" value="${escapeHtml(ex.waybackExt || '')}" />
+               <input type="text" class="input wayback-kw ltr-field" dir="ltr" placeholder="${escapeHtml(t('phWaybackKw'))}" value="${escapeHtml(ex.waybackKw || '')}" />
              </div>`
           : '';
 
@@ -561,14 +649,14 @@
           ? `<div class="input-row">
                <label class="fuzz-delay-label">
                  <span>${escapeHtml(t('delayLabel'))}:</span>
-                 <input type="number" class="input fuzz-delay fuzz-delay-input ltr-field" dir="ltr" value="150" min="0" max="2000" />
+                 <input type="number" class="input fuzz-delay fuzz-delay-input ltr-field" dir="ltr" value="${escapeHtml(ex.fuzzDelay || '150')}" min="0" max="2000" />
                </label>
              </div>`
           : '';
 
         const crawlOption = tool.crawlOption
           ? `<label class="checkbox-label crawl-option-label">
-               <input type="checkbox" class="crawl-live-checkbox" />
+               <input type="checkbox" class="crawl-live-checkbox" ${ex.crawlLive ? 'checked' : ''} />
                <span>${escapeHtml(t('crawlLiveLabel'))}</span>
              </label>`
           : '';
@@ -576,18 +664,19 @@
         const inspectorExtras = tool.httpInspector
           ? `<div class="input-row">
                <select class="input inspector-method ltr-field" dir="ltr">
-                 <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+                 ${['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'].map((m) => `<option ${ex.inspMethod === m ? 'selected' : ''}>${m}</option>`).join('')}
                </select>
-               <input type="text" class="input inspector-headers ltr-field" dir="ltr" placeholder='Headers JSON e.g. {"Accept":"application/json"}' />
+               <input type="text" class="input inspector-headers ltr-field" dir="ltr" placeholder='${escapeHtml(t('phInspectorHeaders'))}' value="${escapeHtml(ex.inspHeaders || '')}" />
              </div>
-             <textarea class="textarea inspector-body ltr-field" dir="ltr" placeholder="Request body (optional)"></textarea>`
+             <textarea class="textarea inspector-body ltr-field" dir="ltr" placeholder="${escapeHtml(t('phInspectorBody'))}">${escapeHtml(ex.inspBody || '')}</textarea>`
           : '';
 
-        const noteHtml = tool.note ? `<div class="warn-note">${escapeHtml(tool.note)}</div>` : '';
+        const noteHtml = tool.noteKey ? `<div class="warn-note">${escapeHtml(t(tool.noteKey))}</div>` : '';
 
         const showGate = tool.active || tool.crawlOption;
+        const gateHidden = tool.crawlOption && !ex.crawlLive ? 'hidden' : '';
         const activeGate = showGate
-          ? `<div class="active-gate" ${tool.crawlOption ? 'hidden' : ''}>
+          ? `<div class="active-gate" ${gateHidden}>
                <div class="active-gate-note">${escapeHtml(t('disclaimer'))}</div>
                <label class="checkbox-label">
                  <input type="checkbox" class="permission-checkbox" />
@@ -596,16 +685,17 @@
              </div>`
           : '';
 
+        const btnDisabled = tool.active || (tool.crawlOption && ex.crawlLive) ? 'disabled' : '';
         return `
-        <article class="card tool-card" id="card-${tool.id}" data-tool-id="${tool.id}" data-search="${escapeHtml((tool.name + ' ' + tool.desc + ' ' + tool.id).toLowerCase())}">
+        <article class="card tool-card" id="card-${tool.id}" data-tool-id="${tool.id}" data-search="${escapeHtml(searchIndex)}">
           <div class="card-header">
             <div>
               <div class="card-title-row">
                 <span class="card-num">${tool.num}</span>
-                <h3 class="card-title">${escapeHtml(tool.name)}</h3>
+                <h3 class="card-title">${escapeHtml(locName)}</h3>
                 <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
               </div>
-              <p class="card-desc">${escapeHtml(tool.desc)}</p>
+              <p class="card-desc">${escapeHtml(locDesc)}</p>
               ${noteHtml}
             </div>
           </div>
@@ -616,7 +706,7 @@
           ${inspectorExtras}
           ${activeGate}
           <div class="input-row">
-            <button type="button" class="btn-primary run-tool-btn" ${tool.active ? 'disabled' : ''}>${escapeHtml(t('runBtn'))}</button>
+            <button type="button" class="btn-primary run-tool-btn" ${btnDisabled}>${escapeHtml(t('runBtn'))}</button>
           </div>
           <div class="result-box" id="result-${tool.id}" hidden></div>
         </article>`;
@@ -632,19 +722,14 @@
       if (tool.customWidget === 'owasp') return renderOwaspWidget(card);
       if (tool.customWidget === 'learning') return renderLearningWidget(card);
 
-      if (existingResults[tool.id]) {
-        const resBox = card.querySelector('.result-box');
-        if (resBox) {
-          resBox.hidden = false;
-          resBox.innerHTML = existingResults[tool.id];
-        }
+      if (lastResults[tool.id]) {
+        renderToolResult(tool, lastResults[tool.id]);
       }
 
       const runBtn = card.querySelector('.run-tool-btn');
       const checkbox = card.querySelector('.permission-checkbox');
       const crawlCheck = card.querySelector('.crawl-live-checkbox');
       const gateDiv = card.querySelector('.active-gate');
-      const targetInput = card.querySelector('.tool-target-input');
 
       if (crawlCheck && gateDiv && checkbox) {
         crawlCheck.addEventListener('change', () => {
@@ -669,13 +754,15 @@
         const currentInput = card.querySelector('.tool-target-input');
         const target = (currentInput ? currentInput.value : '').trim();
         if (!target) {
-          renderToolResult(tool, {
+          const errRes = {
             status: 'error',
-            summary: 'Target is required.',
+            summary: t('errTargetRequired'),
             findings: [],
             source: 'validation',
             finishedAt: new Date().toISOString()
-          });
+          };
+          lastResults[tool.id] = errRes;
+          renderToolResult(tool, errRes);
           if (checkbox) {
             checkbox.checked = false;
             runBtn.disabled = tool.active || (crawlCheck && crawlCheck.checked);
@@ -728,6 +815,7 @@
             body: JSON.stringify(payload)
           });
           const data = await res.json();
+          lastResults[tool.id] = data;
           renderToolResult(tool, data);
           saveHistoryEntry({
             toolId: tool.id,
@@ -737,13 +825,15 @@
             timestamp: data.finishedAt || new Date().toISOString()
           });
         } catch (err) {
-          renderToolResult(tool, {
+          const errData = {
             status: 'error',
-            summary: err.message || 'Network error',
+            summary: err.message || t('networkErrorLabel'),
             findings: [],
             source: 'client',
             finishedAt: new Date().toISOString()
-          });
+          };
+          lastResults[tool.id] = errData;
+          renderToolResult(tool, errData);
         } finally {
           runBtn.textContent = t('runBtn');
           if (checkbox) {
@@ -770,10 +860,10 @@
       return `
         <tr>
           <td>${tool.num}</td>
-          <td><strong>${escapeHtml(tool.name)}</strong></td>
+          <td><strong>${escapeHtml(getToolName(tool.id, tool.name))}</strong></td>
           <td>${tool.phase}</td>
           <td>${modeBadge}</td>
-          <td>${escapeHtml(tool.desc)}</td>
+          <td>${escapeHtml(getToolDesc(tool.id, tool.desc))}</td>
           <td>${statusBadge}</td>
         </tr>`;
     }).join('');
@@ -813,83 +903,66 @@
 
   const TBHM_PHASES = [
     {
-      phase: 'Phase 0 — Scope',
+      phaseKey: 'tbhmPhase0',
       repoUrl: 'https://github.com/jhaddix/tbhm',
-      tools: [{ label: 'Open WHOIS / RDAP', id: 'card-whois-rdap' }],
-      items: [
-        'Parse the bug bounty program policy & safe harbor rules',
-        'List all in-scope domains, wildcards, APIs, and mobile apps',
-        'Document explicitly out-of-scope assets and forbidden tests'
-      ]
+      tools: [{ labelKey: 'tbhmTool_0_0', id: 'card-whois-rdap' }],
+      itemKeys: ['tbhmItem_0_0', 'tbhmItem_0_1', 'tbhmItem_0_2']
     },
     {
-      phase: 'Phase 1 — Recon',
+      phaseKey: 'tbhmPhase1',
       repoUrl: 'https://github.com/jhaddix/tbhm',
       tools: [
-        { label: 'Open Subdomain Finder', id: 'card-subdomain-finder' },
-        { label: 'Open Live Host Probe', id: 'card-live-host-probe' },
-        { label: 'Open GitHub Dork Builder', id: 'card-github-dork-builder' },
-        { label: 'Open Takeover Check', id: 'card-subdomain-takeover' }
+        { labelKey: 'tbhmTool_1_0', id: 'card-subdomain-finder' },
+        { labelKey: 'tbhmTool_1_1', id: 'card-live-host-probe' },
+        { labelKey: 'tbhmTool_1_2', id: 'card-github-dork-builder' },
+        { labelKey: 'tbhmTool_1_3', id: 'card-subdomain-takeover' }
       ],
-      items: [
-        'Seed domains → acquisitions → ASN / IP ranges → reverse WHOIS',
-        'Subdomain enumeration (crt.sh, DNS, permutations)',
-        'Probe live web hosts (status, title, tech stack)',
-        'Run GitHub dorks & check for dangling subdomain takeovers'
-      ]
+      itemKeys: ['tbhmItem_1_0', 'tbhmItem_1_1', 'tbhmItem_1_2', 'tbhmItem_1_3']
     },
     {
-      phase: 'Phase 2 — Mapping',
+      phaseKey: 'tbhmPhase2',
       repoUrl: 'https://github.com/jhaddix/tbhm',
       tools: [
-        { label: 'Open Robots & Sitemap', id: 'card-robots-sitemap' },
-        { label: 'Open Endpoint Extractor', id: 'card-endpoint-extractor' },
-        { label: 'Open Parameter Miner', id: 'card-parameter-miner' }
+        { labelKey: 'tbhmTool_2_0', id: 'card-robots-sitemap' },
+        { labelKey: 'tbhmTool_2_1', id: 'card-endpoint-extractor' },
+        { labelKey: 'tbhmTool_2_2', id: 'card-parameter-miner' }
       ],
-      items: [
-        'Spider the application and map every feature & role',
-        'Note file uploads, APIs, profile sections, and third-party integrations',
-        'Catalog error pages and build the Haddix "heat map" of high-risk areas'
-      ]
+      itemKeys: ['tbhmItem_2_0', 'tbhmItem_2_1', 'tbhmItem_2_2']
     },
     {
-      phase: 'Phase 3 — Testing',
+      phaseKey: 'tbhmPhase3',
       repoUrl: 'https://github.com/jhaddix/tbhm',
       tools: [
-        { label: 'Open Vulnerability Scanner', id: 'card-vuln-scanner' },
-        { label: 'Open Reflected XSS Probe', id: 'card-reflected-xss' },
-        { label: 'Open SQLi Error Probe', id: 'card-sqli-probe' }
+        { labelKey: 'tbhmTool_3_0', id: 'card-vuln-scanner' },
+        { labelKey: 'tbhmTool_3_1', id: 'card-reflected-xss' },
+        { labelKey: 'tbhmTool_3_2', id: 'card-sqli-probe' }
       ],
-      items: [
-        'Authentication, session management, and CSRF checks',
-        'XSS, SQLi, SSRF, file upload, and template injection',
-        'IDOR, privilege escalation, business logic, and transport security'
-      ]
+      itemKeys: ['tbhmItem_3_0', 'tbhmItem_3_1', 'tbhmItem_3_2']
     }
   ];
 
-  const OWASP_TOP_10 = [
-    { code: 'A01', name: 'Broken Access Control', desc: 'IDOR, missing function-level auth, CORS & open redirects.', toolId: 'card-cors-check', toolLabel: 'CORS / Redirect / Payloads' },
-    { code: 'A02', name: 'Cryptographic Failures', desc: 'Weak TLS, missing HSTS, exposed secrets in JS or .env.', toolId: 'card-headers-tls', toolLabel: 'Headers & TLS' },
-    { code: 'A03', name: 'Injection', desc: 'SQLi, XSS, SSTI, and command injection via unvalidated inputs.', toolId: 'card-sqli-probe', toolLabel: 'SQLi / XSS Probes' },
-    { code: 'A04', name: 'Insecure Design', desc: 'Missing threat modeling and business logic flaws.', toolId: 'card-tbhm-checklist', toolLabel: 'TBHM Checklist' },
-    { code: 'A05', name: 'Security Misconfiguration', desc: 'Default panels, directory listing, missing security headers.', toolId: 'card-vuln-scanner', toolLabel: 'Vulnerability Scanner' },
-    { code: 'A06', name: 'Vulnerable & Outdated Components', desc: 'Known CVEs in detected servers, CMS, and libraries.', toolId: 'card-cve-search', toolLabel: 'CVE Search' },
-    { code: 'A07', name: 'Identification & Authentication Failures', desc: 'Weak session cookies, JWT issues, exposed login endpoints.', toolId: 'card-encoder-lab', toolLabel: 'JWT / Encoder Lab' },
-    { code: 'A08', name: 'Software & Data Integrity Failures', desc: 'Insecure CI/CD, unsigned updates, exposed .git configs.', toolId: 'card-vuln-scanner', toolLabel: 'Vulnerability Scanner' },
-    { code: 'A09', name: 'Security Logging & Monitoring Failures', desc: 'Insufficient audit trails and alerting on active probes.', toolId: 'card-http-inspector', toolLabel: 'HTTP Inspector' },
-    { code: 'A10', name: 'Server-Side Request Forgery (SSRF)', desc: 'Unvalidated server-side URL fetching to internal metadata.', toolId: 'card-payload-library', toolLabel: 'Payload Library' }
+  const OWASP_CODES = [
+    { code: 'A01', toolId: 'card-cors-check' },
+    { code: 'A02', toolId: 'card-headers-tls' },
+    { code: 'A03', toolId: 'card-sqli-probe' },
+    { code: 'A04', toolId: 'card-tbhm-checklist' },
+    { code: 'A05', toolId: 'card-vuln-scanner' },
+    { code: 'A06', toolId: 'card-cve-search' },
+    { code: 'A07', toolId: 'card-encoder-lab' },
+    { code: 'A08', toolId: 'card-vuln-scanner' },
+    { code: 'A09', toolId: 'card-http-inspector' },
+    { code: 'A10', toolId: 'card-payload-library' }
   ];
 
   const LEARNING_LINKS = [
-    { name: 'PortSwigger Web Security Academy', url: 'https://portswigger.net/web-security', desc: 'Free, hands-on web vulnerability labs and cheat sheets.' },
-    { name: 'HackTheBox', url: 'https://www.hackthebox.com/', desc: 'Interactive cybersecurity labs and offensive penetration testing machines.' },
-    { name: 'TryHackMe', url: 'https://tryhackme.com/', desc: 'Guided browser-based security rooms for all skill levels.' },
-    { name: 'PentesterLab', url: 'https://pentesterlab.com/', desc: 'Practical code-review and web exploitation exercises.' },
-    { name: "NahamSec's Getting Started in Bug Bounty", url: 'https://www.nahamsec.com/getting-started-in-bug-bounty', desc: 'Foundational roadmap for starting in bug bounty hunting.' },
-    { name: "The Bug Hunter's Methodology (TBHM)", url: 'https://github.com/jhaddix/tbhm', desc: "Jason Haddix's recon, mapping, and testing methodology repository." },
-    { name: 'HackerOne Hacktivity', url: 'https://hackerone.com/hacktivity', desc: 'Publicly disclosed bug bounty reports from real programs.' },
-    { name: 'SecLists Wordlists', url: 'https://github.com/danielmiessler/SecLists', desc: 'Standard collection of discovery, fuzzing, and payload wordlists.' }
+    { name: 'PortSwigger Web Security Academy', url: 'https://portswigger.net/web-security', descKey: 'learn_0_desc' },
+    { name: 'HackTheBox', url: 'https://www.hackthebox.com/', descKey: 'learn_1_desc' },
+    { name: 'TryHackMe', url: 'https://tryhackme.com/', descKey: 'learn_2_desc' },
+    { name: 'PentesterLab', url: 'https://pentesterlab.com/', descKey: 'learn_3_desc' },
+    { name: "NahamSec's Getting Started in Bug Bounty", url: 'https://www.nahamsec.com/getting-started-in-bug-bounty', descKey: 'learn_4_desc' },
+    { name: "The Bug Hunter's Methodology (TBHM)", url: 'https://github.com/jhaddix/tbhm', descKey: 'learn_5_desc' },
+    { name: 'HackerOne Hacktivity', url: 'https://hackerone.com/hacktivity', descKey: 'learn_6_desc' },
+    { name: 'SecLists Wordlists', url: 'https://github.com/danielmiessler/SecLists', descKey: 'learn_7_desc' }
   ];
 
   function renderTbhmWidget(card) {
@@ -900,20 +973,20 @@
     body.innerHTML = TBHM_PHASES.map((p, pIdx) => `
       <div class="result-box tbhm-phase-box">
         <div class="card-header tbhm-phase-head">
-          <strong>${escapeHtml(p.phase)}</strong>
-          <a class="finding-link tbhm-repo-link" href="${escapeHtml(p.repoUrl)}" target="_blank" rel="noopener noreferrer">TBHM Repo ↗</a>
+          <strong>${escapeHtml(t(p.phaseKey))}</strong>
+          <a class="finding-link tbhm-repo-link" href="${escapeHtml(p.repoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('tbhmRepoLink'))}</a>
         </div>
         <div class="tbhm-items">
-          ${p.items.map((item, iIdx) => {
+          ${p.itemKeys.map((itemKey, iIdx) => {
             const key = `${pIdx}-${iIdx}`;
             return `<label class="checkbox-label">
               <input type="checkbox" class="tbhm-tick" data-tbhm-key="${key}" ${saved[key] ? 'checked' : ''} />
-              <span>${escapeHtml(item)}</span>
+              <span>${escapeHtml(t(itemKey))}</span>
             </label>`;
           }).join('')}
         </div>
         <div class="result-actions tbhm-actions">
-          ${p.tools.map((tl) => `<button type="button" class="btn-outline jump-tbhm-btn" data-jump="${tl.id}">${escapeHtml(tl.label)}</button>`).join('')}
+          ${p.tools.map((tl) => `<button type="button" class="btn-outline jump-tbhm-btn" data-jump="${tl.id}">${escapeHtml(t(tl.labelKey))}</button>`).join('')}
         </div>
       </div>
     `).join('');
@@ -935,13 +1008,13 @@
   function renderOwaspWidget(card) {
     const body = card.querySelector('.custom-widget-body');
     body.innerHTML = `<ul class="findings-list tall">
-      ${OWASP_TOP_10.map((o) => `
+      ${OWASP_CODES.map((o) => `
         <li class="finding-item owasp-row">
           <div class="row-main">
-            <div class="finding-title">${escapeHtml(o.code)} — ${escapeHtml(o.name)}</div>
-            <div class="finding-detail">${escapeHtml(o.desc)}</div>
+            <div class="finding-title">${escapeHtml(o.code)} — ${escapeHtml(t(`owasp_${o.code}_name`))}</div>
+            <div class="finding-detail">${escapeHtml(t(`owasp_${o.code}_desc`))}</div>
           </div>
-          <button type="button" class="btn-outline jump-owasp-btn nowrap-btn" data-jump="${o.toolId}">${escapeHtml(o.toolLabel)}</button>
+          <button type="button" class="btn-outline jump-owasp-btn nowrap-btn" data-jump="${o.toolId}">${escapeHtml(t(`owasp_${o.code}_tool`))}</button>
         </li>
       `).join('')}
     </ul>`;
@@ -959,7 +1032,7 @@
       ${LEARNING_LINKS.map((l) => `
         <li class="finding-item">
           <div class="finding-title"><a class="finding-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.name)} ↗</a></div>
-          <div class="finding-detail">${escapeHtml(l.desc)}</div>
+          <div class="finding-detail">${escapeHtml(t(l.descKey))}</div>
         </li>
       `).join('')}
     </ul>`;
@@ -975,6 +1048,54 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  function renderFullReconResult(data) {
+    const resultBox = document.getElementById('fullReconResult');
+    if (!resultBox) return;
+    resultBox.hidden = false;
+    const stages = data.meta?.stages || [];
+
+    const stageHtml = stages.map((s) => `
+      <div class="finding-item stage-item">
+        <div class="finding-title">${escapeHtml(s.stage)} — ${escapeHtml(s.result.summary)}</div>
+        <div class="finding-detail">${(s.result.findings || []).slice(0, 15).map((f) => escapeHtml(f.title)).join(' · ') || escapeHtml(t('noFindingsLabel'))}</div>
+      </div>
+    `).join('');
+
+    const stopBanner = data.meta?.stoppedAtStage
+      ? `<div class="disclaimer-banner pipeline-stop-banner"><strong>${escapeHtml(tf('stoppedAtLabel', { stage: data.meta.stoppedAtStage }))}</strong> ${escapeHtml(data.meta.stopReason)}</div>`
+      : '';
+
+    resultBox.innerHTML = `
+      <div class="result-meta">
+        <span>${escapeHtml(t('sourceLabel'))}: <strong>${escapeHtml(data.source || 'Full Recon Pipeline')}</strong></span>
+        <span>${escapeHtml(t('timeLabel'))}: ${escapeHtml(new Date(data.finishedAt || Date.now()).toLocaleTimeString())}</span>
+      </div>
+      <div class="result-summary ${data.status === 'error' ? 'error' : 'ok'}">${escapeHtml(data.summary)}</div>
+      ${stopBanner}
+      <div class="result-actions">
+        <button type="button" class="btn-primary" id="downloadPipelineReportBtn">${escapeHtml(t('downloadCombinedBtn'))}</button>
+      </div>
+      ${stageHtml}
+    `;
+
+    document.getElementById('downloadPipelineReportBtn')?.addEventListener('click', () => {
+      const md = [
+        `# BountyBox Full Recon Report — ${data.target}`,
+        `Generated: ${data.finishedAt}`,
+        `Status: ${data.status}`,
+        `Summary: ${data.summary}`,
+        '',
+        ...stages.flatMap((s) => [
+          `## ${s.stage}`,
+          `Source: ${s.result.source} | Summary: ${s.result.summary}`,
+          ...(s.result.findings || []).map((f) => `- **[${f.severity}]** ${f.title}${f.detail ? ` — ${f.detail}` : ''}`),
+          ''
+        ])
+      ].join('\n');
+      downloadMarkdown(`bountybox-full-recon-${data.target.replace(/[^a-z0-9.-]/gi, '_')}.md`, md);
+    });
   }
 
   function setupFullRecon() {
@@ -1005,48 +1126,8 @@
           body: JSON.stringify({ target, confirmed: true })
         });
         const data = await res.json();
-        const stages = data.meta?.stages || [];
-
-        const stageHtml = stages.map((s) => `
-          <div class="finding-item stage-item">
-            <div class="finding-title">${escapeHtml(s.stage)} — ${escapeHtml(s.result.summary)}</div>
-            <div class="finding-detail">${(s.result.findings || []).slice(0, 15).map((f) => escapeHtml(f.title)).join(' · ') || 'No findings'}</div>
-          </div>
-        `).join('');
-
-        const stopBanner = data.meta?.stoppedAtStage
-          ? `<div class="disclaimer-banner pipeline-stop-banner"><strong>Stopped at ${escapeHtml(data.meta.stoppedAtStage)}:</strong> ${escapeHtml(data.meta.stopReason)}</div>`
-          : '';
-
-        resultBox.innerHTML = `
-          <div class="result-meta">
-            <span>${escapeHtml(t('sourceLabel'))}: <strong>${escapeHtml(data.source || 'Full Recon Pipeline')}</strong></span>
-            <span>${escapeHtml(t('timeLabel'))}: ${escapeHtml(new Date(data.finishedAt || Date.now()).toLocaleTimeString())}</span>
-          </div>
-          <div class="result-summary ${data.status === 'error' ? 'error' : 'ok'}">${escapeHtml(data.summary)}</div>
-          ${stopBanner}
-          <div class="result-actions">
-            <button type="button" class="btn-primary" id="downloadPipelineReportBtn">${escapeHtml(t('downloadCombinedBtn'))}</button>
-          </div>
-          ${stageHtml}
-        `;
-
-        document.getElementById('downloadPipelineReportBtn')?.addEventListener('click', () => {
-          const md = [
-            `# BountyBox Full Recon Report — ${data.target}`,
-            `Generated: ${data.finishedAt}`,
-            `Status: ${data.status}`,
-            `Summary: ${data.summary}`,
-            '',
-            ...stages.flatMap((s) => [
-              `## ${s.stage}`,
-              `Source: ${s.result.source} | Summary: ${s.result.summary}`,
-              ...(s.result.findings || []).map((f) => `- **[${f.severity}]** ${f.title}${f.detail ? ` — ${f.detail}` : ''}`),
-              ''
-            ])
-          ].join('\n');
-          downloadMarkdown(`bountybox-full-recon-${data.target.replace(/[^a-z0-9.-]/gi, '_')}.md`, md);
-        });
+        lastFullReconResult = data;
+        renderFullReconResult(data);
 
         saveHistoryEntry({
           toolId: 'full-recon',
@@ -1056,7 +1137,7 @@
           timestamp: data.finishedAt || new Date().toISOString()
         });
       } catch (err) {
-        resultBox.innerHTML = `<div class="result-summary error">${escapeHtml(err.message || 'Pipeline failed')}</div>`;
+        resultBox.innerHTML = `<div class="result-summary error">${escapeHtml(err.message || t('pipelineFailedLabel'))}</div>`;
       } finally {
         runBtn.textContent = t('runFullReconBtn');
         confirmCb.checked = false;
@@ -1090,20 +1171,20 @@
     saveBtn.addEventListener('click', () => {
       const key = targetInput.value.trim().toLowerCase();
       if (!key) {
-        statusEl.textContent = 'Please enter a target domain first (notes are saved per target).';
+        statusEl.textContent = t('errNotesTargetRequired');
         targetInput.focus();
         return;
       }
       const all = loadAllNotes();
       all[key] = textarea.value;
       localStorage.setItem(NOTES_KEY, JSON.stringify(all));
-      statusEl.textContent = `Saved notes for "${key}" at ${new Date().toLocaleTimeString()}.`;
+      statusEl.textContent = tf('notesSavedMsg', { target: key, time: new Date().toLocaleTimeString() });
     });
 
     exportBtn.addEventListener('click', () => {
       const target = targetInput.value.trim();
       if (!target) {
-        statusEl.textContent = 'Please enter a target domain before exporting.';
+        statusEl.textContent = t('errNotesExportTargetRequired');
         targetInput.focus();
         return;
       }
@@ -1126,7 +1207,7 @@
       ].join('\n');
 
       downloadMarkdown(`bountybox-report-${target.replace(/[^a-z0-9.-]/gi, '_')}.md`, md);
-      statusEl.textContent = `Exported report for "${target}".`;
+      statusEl.textContent = tf('notesExportedMsg', { target });
     });
   }
 
@@ -1186,11 +1267,11 @@
       .then((r) => r.json())
       .then((h) => {
         if (h && typeof h.templateCount === 'number') {
+          templateCount = h.templateCount;
           const tplTool = ALL_TOOLS_CATALOG.find((x) => x.id === 'vuln-scanner');
           if (tplTool) {
-            tplTool.desc = `BountyBox JSON template engine running ${h.templateCount} built-in checks from templates/.`;
             const descEl = document.querySelector('#card-vuln-scanner .card-desc');
-            if (descEl) descEl.textContent = tplTool.desc;
+            if (descEl) descEl.textContent = getToolDesc('vuln-scanner', tplTool.desc);
             renderToolsIndex();
           }
         }
